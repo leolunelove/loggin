@@ -175,6 +175,14 @@ export class ChopAnimation {
    carry.y-=.43;
    carryPalm.lerp(carry,balancing);carryQ.slerp(axeRotation(forward,2.36,-.34),balancing);
   }
+  const wading=!swing&&!sight&&!crossing?(motion?.water?.raise||0):0;
+  if(wading){
+   const shoulder=point(b.upperarm_r);
+   const carry=shoulder.clone().addScaledVector(right,.19).addScaledVector(forward,.225);
+   carry.y=THREE.MathUtils.clamp(motion.water.level+.30,shoulder.y-.12,shoulder.y+.20);
+   carry.y+=.055*motion.water.catchStrength();
+   carryPalm.lerp(carry,wading);carryQ.slerp(axeRotation(forward,.36,.31),wading);
+  }
   const plane=swing?.sight||sight;
   let inward=null,along=null;
   if(plane?.cutLine){
@@ -198,7 +206,7 @@ export class ChopAnimation {
    carryQ.slerp(set,ready*.50);
   }
   const carryPosition=carryPalm.clone().addScaledVector(gripAt(carryGrip).applyQuaternion(carryQ),-scale);
-  let position=carryPosition.clone(),rotation=carryQ.clone(),leftWeight=grasp*(1-vault)*(1-balancing),slide=THREE.MathUtils.lerp(.08+.215*running,.17,ready),gripY=carryGrip,workingGrip=wrist,contactEdge=axeBlade(tier);
+  let position=carryPosition.clone(),rotation=carryQ.clone(),leftWeight=grasp*(1-vault)*(1-balancing)*(1-wading),slide=THREE.MathUtils.lerp(.08+.215*running,.17,ready),gripY=carryGrip,workingGrip=THREE.MathUtils.lerp(wrist,1,wading),contactEdge=axeBlade(tier);
   if(swing){
    const mark=swing.sight?swing.contact:swing.t;
    const aim=swing.free?new THREE.Vector3(Math.sin(swing.yaw),0,Math.cos(swing.yaw)):new THREE.Vector3(mark.x-body.position.x,0,mark.z-body.position.z).normalize();

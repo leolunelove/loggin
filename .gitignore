@@ -13,6 +13,7 @@ shots/*
 !public/changelog/woodland-walk.mp4
 !public/changelog/over-the-timber.mp4
 !public/changelog/across-the-river.mp4
+!public/changelog/a-cold-landing.mp4
 *.log
 .env
 .test/

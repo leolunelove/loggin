@@ -1,6 +1,6 @@
 import {WORLD} from './world/seed.js';
 import {characterPalettes} from './appearance.js';
-import {createRiver,riverPhase,riverSurfaceAt} from './world/river.js';
+import {createRiver,riverPhase,riverSurfaceAt,riverTangent} from './world/river.js';
 // A wanderer in an autumn wood, painted in oils. Third person; walk, run, jump; nothing to do yet but be there.
 // Shown with ?scene=autumn (src/scenes.js).
 //   ?capture       no clock: window.lab.step(dt, n) advances it (for stills and films)
@@ -123,8 +123,10 @@ const player = new Player({ RAPIER, world: physics, man, animator, spawn, yaw: M
 const follow = new Follow(camera);
 follow.yaw = Math.PI;
 player.waterAt=(x,z)=>riverSurfaceAt(x,z,heightAt);
+player.bankHeightAt=heightAt;player.riverTangent=riverTangent;
 const input = new Input(renderer.domElement, { pads: !capture && !q.has('nopad') });
 const game = new Lumberjack({scene,camera,renderer,shared,forest,player,input,figure,animator,physics,RAPIER,shade,heightAt,follow,home});
+game.waterWake=river.wake;
 physics.step();
 lap('figure');
 
@@ -152,6 +154,7 @@ function air(x, y, z, out) {
 }
 
 function respawn() {
+  player.water.reset();
   player.crossing=null;player.balance=null;player.balanceWeight=0;player.crossCheck=0;player.crossSettle=0;
   const half = player.halfHeight();
   player.body.setTranslation({ x: spawn.x, y: spawn.y + player.t.radius + half + 0.05, z: spawn.z }, true);
@@ -178,7 +181,8 @@ function tick(dt,draw=true) {
   man.object.rotation.set(0, player.yaw, 0);
   man.object.updateMatrixWorld(true);
   const local = player.vel.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), -player.yaw);
-  animator.update(dt, { speed: player.mode === 'move' ? player.speed : Math.hypot(local.x, local.z), moveAngle: player.moveAngle, grounded: player.grounded });
+  const gaitDt=!inp.playing&&(player.water.wet||player.water.shore)?0:dt;
+  animator.update(gaitDt, { speed: player.mode === 'move' ? player.speed : Math.hypot(local.x, local.z), moveAngle: player.moveAngle, grounded: player.grounded });
   animator.relaxHands(player.speed);
   animator.uprightTrunk(dt, player.speed, player.grounded && player.mode !== 'jump' && player.mode !== 'air' ? 1 : 0.3);
   const lookW = player.mode === 'move' || player.mode === 'idleExtra' ? THREE.MathUtils.clamp(1 - (player.speed - 1.5) / 2, 0, 1) : 0;
@@ -197,7 +201,7 @@ function tick(dt,draw=true) {
   forest.touchBrush(dt,sheltered?null:root,{x:vx,z:vz},(p,v)=>{
     kick.scatter(p.x,p.y+Math.min(1.55,p.height*.68),p.z,v,3+Math.floor(Math.min(4,Math.hypot(v.x,v.z))));
   });
-  kick.update(dt,root,{x:Math.sin(player.yaw),z:Math.cos(player.yaw)},player.speed,onGround&&!sheltered,heightAt);
+  kick.update(dt,root,{x:Math.sin(player.yaw),z:Math.cos(player.yaw)},player.speed,onGround&&!sheltered&&!player.water.wet,heightAt);
 
   follow.update(dt, root, inp.look, inp.zoom, (o, d, max) => player.castRay(o, d, max), heightAt);
   camera.updateMatrixWorld(true);
@@ -218,6 +222,7 @@ window.lab = {
   setInput(fn) { input.override = fn; },
   /** Puts him at (x, z) on the ground, facing (fx, fz), with the eye behind him. */
   teleport(x, z, fx, fz) {
+    player.water.reset();
     player.crossing=null;player.balance=null;player.balanceWeight=0;player.crossCheck=0;player.crossSettle=0;
     const y = heightAt(x, z), half = player.halfHeight();
     player.body.setTranslation({ x, y: y + player.t.radius + half + 0.05, z }, true);

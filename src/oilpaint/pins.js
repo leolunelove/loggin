@@ -81,8 +81,8 @@ export function pinDabs(shared, palettes, parts, {surface=false}={}) {
   const mesh = dabMesh(geometry, dabMaterial(shared, {
     head: /* glsl */ `
       in vec3 aPos; in vec3 aDir; in vec3 aNrm; in vec4 aData; in float aVisible;
-      uniform float uWearWet; uniform vec3 FIG_L[${n}], FIG_M[${n}], FIG_S[${n}], FIG_A[${n}];`,
-    uniforms: {...paletteUniforms,uWearWet:shared.uWearWet??shared.uRain??{value:0}},
+      uniform float uWearWet; uniform vec2 uRiverHem; uniform vec3 FIG_L[${n}], FIG_M[${n}], FIG_S[${n}], FIG_A[${n}];`,
+    uniforms: {...paletteUniforms,uWearWet:shared.uWearWet??shared.uRain??{value:0},uRiverHem:shared.uRiverHem??{value:new THREE.Vector2()}},
     body: /* glsl */ `
       void makeDab(inout Dab d) {
         if (aVisible < 0.5) { d.alive = 0.0; return; }
@@ -105,6 +105,7 @@ export function pinDabs(shared, palettes, parts, {surface=false}={}) {
         d.dir = aDir;
         d.size = aData.yz * (0.8 + 0.45 * r.y);
         ${surface?`c*=1.-uWearWet*(.115+.10*max(Nn.y,0.));
+        c*=1.-.25*uRiverHem.y*(1.-smoothstep(-.05,.065,aPos.y-uRiverHem.x));
         d.c1=hazeFacing(c,aPos,1.,Nn,.87);
         d.c2=hazeFacing(jitter(c*1.085,r.wxy,.23),aPos,1.,Nn,.87);`:`d.c1=hazed(c,aPos);
         d.c2=hazed(jitter(c*1.22,r.wxy,.5),aPos);`}

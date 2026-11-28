@@ -21,6 +21,7 @@ import {seatedPose} from './figure/sit.js';
 import {cabinActivity,guideCabinWalk,advanceCabin,nearestGuestBed} from './world/cabin-activity.js';
 import {bedBeats,bedPoint} from './bed-motion.js';
 import {crossingPose,vaultPalm} from './figure/crossing-pose.js';
+import {wadePosture,wadeArm} from './figure/wade-pose.js';
 import {balancePosture,balanceArm} from './figure/balance-pose.js';
 import {TIMBER_COMMIT_PHASE} from './figure/timber-crossing.js';
 import {TrailContact} from './figure/trail-contact.js';
@@ -696,7 +697,7 @@ export class Lumberjack {
   const water=!s.splashed&&waterContact(start,end,this.heightAt);
   const spray=!s.brushed&&this.forest.strikeBrush?.(start,water||end);
   if(spray){s.brushed=true;this.leafKick?.scatter(spray.x,spray.y,spray.z,{x:Math.sin(yaw)*4,z:Math.cos(yaw)*4},8);this.audio.brushSound('leaves',spray,.65);}
-  if(water){s.splashed=true;this.splash(water);this.audio.brushSound('water',water,.84);}
+  if(water){s.splashed=true;this.waterWake?.disturb(water,.32,end.clone().sub(start).multiplyScalar(8));this.audio.brushSound('water',water,.84);}
  }
  axeTouch(hit,driven){
   const speed=-hit.velocity.dot(hit.normal),handle=hit.collider.handle;
@@ -755,11 +756,6 @@ export class Lumberjack {
   else{this.audio.stack(p,5);this.edgeChips(p,yaw,3);}
  }
  edgeChips(p,yaw,count){throwChips(this,p,-Math.sin(yaw),-Math.cos(yaw),count);}
- splash(p){
-  const ring=new THREE.Mesh(new THREE.RingGeometry(.83,1,28),new THREE.MeshBasicMaterial({color:0xc5e2d4,transparent:true,opacity:.72,side:THREE.DoubleSide,depthWrite:false}));
-  ring.rotation.x=-Math.PI/2;ring.position.copy(p);ring.position.y+=.025;ring.scale.setScalar(.045);
-  this.scene.add(ring);(this.ripples??=[]).push({ring,age:0});
- }
  pose(dt=1/60,inp){
   const s=this.swing;
   if(s&&!s.hit)s.contact=this.swingPoint(s);
@@ -774,9 +770,11 @@ export class Lumberjack {
   const furnished=!!this.cabin&&this.cabin.stage!=='walk';
   const crossing=this.player.crossing;
   const balancing=this.player.balanceWeight>.002&&!crossing&&!s&&!this.sight&&!this.seat&&!this.cabin&&!this.delivery&&!this.cart?.towing;
-  const free=!!inp?.playing&&!balancing&&!crossing&&!s&&!this.sight&&!inp.aimHeld&&!this.drawStroke&&!this.seat&&!this.cabin&&!this.delivery&&!this.cart?.towing&&this.player.grounded;
+  const wading=Math.max(this.player.water?.weight||0,this.player.water?.cuffStrength()||0)>.002&&!crossing&&!this.player.balance&&!seated&&!this.cabin&&!this.delivery&&!this.cart?.towing;
+  const free=!!inp?.playing&&!wading&&!balancing&&!crossing&&!s&&!this.sight&&!inp.aimHeld&&!this.drawStroke&&!this.seat&&!this.cabin&&!this.delivery&&!this.cart?.towing&&this.player.grounded;
   this.trailContact?.sense(dt,this.player,this.forest,this.insideShack||this.indoorPlace>=0,free,!!inp&&Math.hypot(inp.move.x,inp.move.y)>.12);
   this.trailContact?.posture(this.figure.man,this.animator);
+  if(wading)wadePosture(this.player,this.figure.man,this.animator);
   if(balancing)balancePosture(this.player,this.figure.man,this.animator);
   if(crossing)crossingPose(crossing,this.figure.man,this.animator);
   if(seated||furnished)this.heldAxe.stow();
@@ -822,6 +820,8 @@ export class Lumberjack {
   }
   this.trailContact?.hand(dt,this.figure.man,this.animator,this.chopAnimation.metrics);
   if(balancing)balanceArm(this.player,this.figure.man,this.animator);
+  if(wading&&!s&&!this.sight)wadeArm(this.player,this.figure.man,this.animator);
+  if(inp?.playing)this.player.water?.bootfall(this.player,this.figure.man,this.animator.phase);
   if(crossing)vaultPalm(crossing,this.figure.man,this.animator);
   this.cabinQuilt?.update(this.cabin,this.figure.man.bones);
   this.cart?.pose();this.axePaint.update();
@@ -964,19 +964,23 @@ export class Lumberjack {
   const cover=Math.max(this.field.dry(this.player.feet)?.82:0,shelterAt(weatherHome.group.position,weatherState,this.player.feet));
   const hearth=this.home.fire?.position,feet=this.player.feet;
   const heat=this.state.fire>=12&&hearth?Math.max(0,1-Math.hypot(feet.x-hearth.x,feet.z-hearth.z)/4.6):0;
-  this.figure.weather(dt,forecast.rain,cover>0?1:0,heat);
+  this.figure.weather(dt,forecast.rain,cover>0?1:0,heat,this.player.water,feet.y);
   if(this.started)this.audio.updateRain(forecast.rain,cover,!document.hidden);
   this.home.fire?.update(this.time,this.camera,1-this.shared.uDaylight.value);
   if(this.started&&this.home.fire)this.audio.updateFire(this.home.fire.position,this.state.fire>=12&&!document.hidden,this.insideShack);
   stepChips(this,dt);
   for(const event of this.player.events.splice(0)){
+    if((event.kind==='waterEntry'||event.kind==='waterStep')&&active){
+      this.waterWake?.disturb(event.point,event.impact,event.velocity,!!event.falling);
+      this.audio.water(event.point,event.impact,!event.falling);
+    }
     if(event.kind==='timberStep'&&this.started)this.audio.boardStep(event.point,.25);
     if(event.kind==='timberPalm'&&this.started)this.audio.boardStep(event.point,.12);
-    if(event.kind!=='land'||event.impact<.1||!this.started)continue;
+    if(event.kind!=='land'||event.impact<.1||!this.started||this.player.water?.wet)continue;
     this.audio.brushSound('ground',this.player.feet,.25+.5*event.impact);
     if(!this.insideShack&&this.indoorPlace<0)this.leafKick?.scatter(this.player.feet.x,this.player.feet.y+.05,this.player.feet.z,this.player.vel,Math.round(4+event.impact*6));
   }
-  for(let i=(this.ripples?.length||0)-1;i>=0;i--){const r=this.ripples[i];r.age+=dt;r.ring.scale.setScalar(.045+r.age*.83);r.ring.material.opacity=Math.max(0,.7-r.age);if(r.age>=.7){this.scene.remove(r.ring);r.ring.geometry.dispose();r.ring.material.dispose();this.ripples.splice(i,1);}}
+  this.waterWake?.update(active?dt:0);
   this.updateTimber();
   updateTimberDrops(this,dt,this.started&&!this.paused&&!this.sleeping&&!this.externalSaveChange&&!document.hidden&&!this.insideShack&&this.indoorPlace<0&&!this.delivery&&!this.seat);
   for(let i=this.falling.length-1;i>=0;i--){

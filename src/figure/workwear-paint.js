@@ -47,6 +47,10 @@ vec3 materialPigment(vec3 c, vec3 low, vec3 mid, vec3 high, vec3 p, vec3 normal,
       c=mix(c,painted,.72);
       c*=1.+(smoothstep(.51,.66,stroke)-.40)*.12*closeDetail;
     #endif
+    #if defined(CANVAS) || defined(CLOTH) || defined(LEATHER)
+      float soaked=(1.-smoothstep(-.045,.055,vWorld.y-uRiverHem.x+(bristle-.5)*.055))*uRiverHem.y;
+      c*=mix(vec3(1.),vec3(.67,.73,.77),soaked);
+    #endif
     #if defined(CANVAS) || defined(CLOTH)
       float fleck=smoothstep(.53,.77,bristle+.08*wash);
       c=mix(c,mid*vec3(1.11,1.055,.93),.12*fleck*closeDetail);

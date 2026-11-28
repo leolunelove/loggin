@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { rootAt } from './man.js';
 import { Endurance } from '../effort.js';
 import {findCrossing,advanceCrossing} from './timber-crossing.js';
+import {RiverFooting} from './river-footing.js';
 import {findBalance,advanceBalance} from './timber-balance.js';
 import {AXE_GROUPS,PLAYER_GROUPS} from '../world/woodland-physics.js';
 
@@ -56,6 +57,7 @@ export class Player {
     this.strafe = false;
     this.events = [];
     this.crossing=null;this.balance=null;this.balanceWeight=0;this.crossCheck=0;this.crossSettle=0;
+    this.water=new RiverFooting();
     this.endurance=new Endurance();this.jumpBuffer=0;this.coyote=0;this.load=0;this.actualSpeed=0;
   }
 
@@ -112,18 +114,28 @@ export class Player {
   }
 
   // --- each frame ---------------------------------------------------------------------------
-  update(dt, input, camYaw) {
+  update(dt,input,camYaw){
+    if(dt<=0)return;
+    if(!this.waterAt)return this.updateMotion(dt,input,camYaw);
+    const water=this.water,grounded=this.grounded,downward=-this.vel.y,airTime=this.airTime;
+    if(input.playing===false&&(water.wet||water.shore||(!grounded&&Number.isFinite(this.waterAt(this.feet.x,this.feet.z)))))return;
+    water.before.copy(this.feet);
+    this.updateMotion(dt,input,camYaw);
+    if(input.playing!==false)water.observe(dt,this,grounded,downward,airTime);
+  }
+
+  updateMotion(dt, input, camYaw) {
     const A = this.anim, R = this.R;
     const active=input.playing!==false,load=clamp(input.packLoad||0,0,1);
     if(this.load!==load){this.load=load;this.kcc.setCharacterMass(58+22*load);}
     const walking=Math.hypot(input.move.x,input.move.y)>.1;
     const sprint=!!input.sprint&&!input.walk&&walking&&(!input.strafe||input.move.y>.7)&&!input.cartSpeed;
-    if(active)this.endurance.update(dt,{sprinting:sprint&&!this.balance&&this.grounded&&this.actualSpeed>1.65,moving:walking,load,lunch:input.provisioned,resting:input.resting});
+    if(active)this.endurance.update(dt,{sprinting:sprint&&!this.balance&&!this.water.wet&&this.grounded&&this.actualSpeed>1.65,moving:walking,load,lunch:input.provisioned,resting:input.resting});
     if(this.endurance.exhausted)input={...input,sprint:false};
-    const want=this.intent(input,camYaw);
+    const want=this.intent(input,camYaw),onTimber=!!this.balance;
     this.crossCheck=Math.max(0,this.crossCheck-dt);
     if(input.allowTimber&&!this.crossing&&!this.balance&&!this.crossCheck&&this.grounded&&want.mag>.12&&!input.jump&&
-      (this.mode==='move'||this.mode==='start')){
+      (this.mode==='move'||this.mode==='start'||this.mode==='wade')){
       this.crossCheck=.06;
       this.balance=findBalance(this,want);
       if(!this.balance)this.crossing=findCrossing(this,want,input.walk);
@@ -131,6 +143,7 @@ export class Player {
         if(this.crossing)this.crossController??=this.world.createCharacterController(.016);
         if(A.state.kind!=='loco'||this.balance)A.enter(A.locoState({strafe:false}),.14);
         if(this.balance)this.balance.lead=(A.phase||0)<.5?'l':'r';
+        this.water.shore=null;this.water.seekBank=false;
         this.mode=this.balance?'balance':'crossing';this.jumpBuffer=0;this.blocked=0;
       }
     }
@@ -176,7 +189,18 @@ export class Player {
     this.coyote=this.grounded?.105:Math.max(0,this.coyote-dt);
     const planted=this.grounded||this.coyote>0;
     if(this.jumpBuffer>0&&planted&&this.mode!=='jump'&&this.endurance.takeOff(load)){
-      this.jumpBuffer=0;this.coyote=0;return this.jump(dt,want);
+      if(onTimber&&want.mag>.12){
+        const push=clamp(want.speed,.95,2.6)*want.mag;
+        this.vel.x=THREE.MathUtils.lerp(this.vel.x,want.dir.x*push,.76);
+        this.vel.z=THREE.MathUtils.lerp(this.vel.z,want.dir.z*push,.76);
+      }
+      this.jumpBuffer=0;this.coyote=0;this.water.seekBank=false;this.water.shore=null;return this.jump(dt,want);
+    }
+    if(active&&this.grounded&&(this.water.wet||this.water.shore)&&!input.roomWalk)
+      return this.water.move(dt,this,want,input,camYaw);
+    if(this.mode==='wade'){
+      this.mode='move';this.lastYaw=this.yaw;this.prevSpeed=this.speed;
+      A.enter(A.locoState({strafe:!!input.strafe}),.20);
     }
     if(input.facingYaw!=null&&!input.strafe&&want.mag<.05){
       this.yaw=this.turnToward(this.yaw,input.facingYaw,6,dt);
@@ -425,6 +449,11 @@ export class Player {
       if (this.grounded) this.vel.y = -0.1;
     }
     if (!(this.grounded && !airborne)) this.vel.y -= (this.vel.y < 0 ? t.fallGravity : t.gravity) * dt;
+    if(this.water.wet&&!this.grounded&&this.vel.y<0){
+      const resistance=THREE.MathUtils.smoothstep(this.water.depth,0,.48);
+      this.vel.y=damp(this.vel.y,-1.55-.35*this.load,resistance*11,dt);
+      const drag=Math.exp(-dt*resistance*2.15);this.vel.x*=drag;this.vel.z*=drag;
+    }
     this.vel.y = Math.max(this.vel.y, -40);
     const d = { x: this.vel.x * dt, y: this.vel.y * dt, z: this.vel.z * dt };
     const was = this.grounded,mv=this.moveCapsule(dt,d,this.kcc);

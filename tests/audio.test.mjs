@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {waterSamples} from '../src/water-audio.js';
 import {timberSamples} from '../src/timber-audio.js';
 import {ForestAudio} from '../src/audio.js';
 import {createTreeFall,treeFallPose,trunkGroundGap} from '../src/mechanics.js';
@@ -72,3 +73,19 @@ test('shipped contact clips have immediate attacks, no clipping, and bounded siz
 
 test('campfire has one persistent stereo loop, spatial gain, indoor filtering and sound toggle silence',async()=>{const {a,c}=await engine();const p={x:0,z:0};a.listener={x:1,z:0,yaw:0};a.updateFire(p,true);const source=a.fire.source,count=c.sources.length;assert.equal(source.loop,true);const near=a.fire.level.gain.value;a.updateFire(p,true,true);assert.ok(a.fire.level.gain.value<near);assert.equal(a.fire.filter.frequency.value,850);a.listener.x=30;a.updateFire(p,true);assert.equal(a.fire.level.gain.value,0);a.listener.x=1;a.updateFire(p,true);assert.equal(c.sources.length,count);await a.start(false);a.updateFire(p,true);assert.equal(a.fire.level.gain.value,0);await a.start(true);a.updateFire(p,true);assert.ok(a.fire.level.gain.value>0);assert.equal(a.fire.source,source);a.updateFire(p,false);assert.equal(a.fire.level.gain.value,0);clearInterval(a.birds);});
 test('rain keeps two persistent loops and crossfades outdoor wash to roof patter without bypassing mute',async()=>{const {a,c}=await engine();a.updateRain(1,0);const sources=a.rainVoices.map(v=>v.source),count=c.sources.length;assert.ok(sources.every(s=>s.loop));assert.equal(a.rainVoices[1].level.gain.value,0);const outdoor=a.rainVoices[0].level.gain.value;a.updateRain(1,1);assert.ok(a.rainVoices[1].level.gain.value>outdoor);assert.ok(a.rainVoices[0].level.gain.value<outdoor);a.updateRain(1,.7);assert.equal(c.sources.length,count);await a.start(false);a.updateRain(1,1);assert.ok(a.rainVoices.every(v=>v.level.gain.value===0));await a.start(true);a.updateRain(0,0);assert.ok(a.rainVoices.every(v=>v.level.gain.value===0));a.updateRain(1,1,false);assert.ok(a.rainVoices.every(v=>v.level.gain.value===0));assert.equal(c.sources.length,count);clearInterval(a.birds);});
+
+test('the river has distinct immediate splash and boot sounds, cached variations, clean tails and mute support',async()=>{
+ const {a,c}=await engine(),bank={x:1,y:0,z:1};
+ const impact=a.water(bank,.93),step=a.water(bank,.28,true);
+ assert.equal(impact.source.startedAt,c.currentTime);assert.equal(step.source.startedAt,c.currentTime);
+ assert.ok(impact.level.gain.value>step.level.gain.value*2);
+ const keys=[...a.buffers.keys()];assert.ok(keys.some(k=>k.startsWith('body-splash'))&&keys.some(k=>k.startsWith('boot-slosh')));
+ a.water(bank,.8);assert.equal([...a.buffers.keys()].filter(k=>k.startsWith('body-splash')).length,2);
+ a.on=false;assert.equal(a.water(bank,1),undefined);
+ for(const rate of [22050,48000]){
+  const hit=waterSamples(rate,false,1),boot=waterSamples(rate,true,2);
+  assert.ok(hit.length>boot.length*2);assert.ok(hit.every(n=>Number.isFinite(n)&&Math.abs(n)<1));
+  assert.ok(hit.slice(0,rate*.025).some(n=>Math.abs(n)>.10));assert.equal(Math.abs(hit.at(-1)),0);
+  assert.notDeepEqual(hit.slice(200,300),waterSamples(rate,false,2).slice(200,300));
+ }
+});

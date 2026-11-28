@@ -1,4 +1,5 @@
 import {timberSamples,furnishingSamples} from './timber-audio.js';
+import {waterSamples} from './water-audio.js';
 import {rainSamples} from './rain-audio.js';
 import {rainMix} from './weather.js';
 import {fireSamples,fireMix} from './fire-audio.js';
@@ -132,6 +133,18 @@ export class ForestAudio {
       buffer.getChannelData(0).set(samples);this.buffers.set(name,buffer);
     }
     this.sample(name,{position,gain:kind==='plane'?.18:.13,rate:.96+this.random()*.09});
+  }
+  water(position,force,step=false){
+    const c=this.context;if(!c||!this.on)return;
+    const slot=step?'lastWade':'lastSplash';
+    const take=((this[slot]??-1)+1+Math.floor(this.random()*2))%3;this[slot]=take;
+    const name=(step?'boot-slosh-':'body-splash-')+take;
+    if(!this.buffers.has(name)){
+      const data=waterSamples(c.sampleRate,step,take),buffer=c.createBuffer(1,data.length,c.sampleRate);
+      buffer.getChannelData(0).set(data);this.buffers.set(name,buffer);
+    }
+    return this.sample(name,{position,gain:step?.09+.55*force:.20+.77*force,
+      rate:(step?1.15:1.12)-.28*force+.065*(this.random()-.5)});
   }
   boardStep(position,load){
     if(!this.context||!this.on)return;

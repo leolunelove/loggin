@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {notchAt} from './bark-cut.js';
 import { CHOP_REACH } from '../mechanics.js';
-import {riverCenter,riverDistance} from './river.js';
+import {riverSurfaceAt} from './river.js';
 import {AXE_GROUPS} from './woodland-physics.js';
 
 const up=new THREE.Vector3(0,1,0),reach=CHOP_REACH;
@@ -119,11 +119,12 @@ export function openAim(feet,yaw,pitch=0){
   return {kind:'air',x,y,z,r:.16,type:0,point:new THREE.Vector3(x,y,z)};
 }
 export function waterContact(a,b,heightAt){
-  if(!heightAt||riverDistance(b.x,b.z)>4.25)return null;
-  const y=heightAt(riverCenter(b.z),b.z)+.74;
-  if(a.y<y-.08||b.y>y+.04||b.y>=a.y)return null;
+  if(!heightAt||b.y>=a.y)return null;
+  const y=riverSurfaceAt(b.x,b.z,heightAt);
+  if(!Number.isFinite(y)||a.y<y-.08||b.y>y+.04)return null;
   const t=THREE.MathUtils.clamp((a.y-y)/(a.y-b.y),0,1),p=new THREE.Vector3().lerpVectors(a,b,t);
-  return riverDistance(p.x,p.z)<4.3?p:null;
+  const water=riverSurfaceAt(p.x,p.z,heightAt);
+  return Number.isFinite(water)&&heightAt(p.x,p.z)<water?p.setY(water):null;
 }
 export function nudgeSection(part,point,yaw,heavy,tier,velocity){
   const mass=part.body.mass(),strength=(heavy?1.1:.72)*(1+tier*.09);
