@@ -19,7 +19,7 @@ uniform float uSplit;
 #ifdef TOOL_STEEL
 uniform float uPolish;
 #endif
-uniform float uGrain;uniform float uWearWet;uniform vec2 uRiverHem;uniform float uDistanceHaze;uniform float uCloth;uniform float uTimber;
+uniform float uGrain;uniform float uWearWet;uniform vec4 uRiverHem;uniform float uDistanceHaze;uniform float uCloth;uniform float uTimber;
 in vec3 vWorld; in vec3 vN; in vec3 vBind;
 #ifdef HAIR
   uniform float uHatHem;
@@ -135,9 +135,9 @@ export function paint(shared, [L, M, S, A = L], { skinned = false, lower = null,
   const [L2, M2, S2, A2 = L2] = lower ?? [L, M, S, A];
   return new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3,
-    defines:{...(figure?{FOREST_FIGURE:1}:{}),...(board?{SAWN_WOOD:1}:{}),...(workshirt?{WORK_SHIRT:1}:{}),...(patch?{PACK_PATCH:1}:{}),...(material?{WORKWEAR:1,[material.toUpperCase()]:1}:{}),...(quilted?{QUILTED:1}:{}),...(stock?{TOOL_STOCK:1}:{}),...(polish!=null?{TOOL_STEEL:1}:{})},
+    defines:{...(skinned?{GARMENT_BIND:1}:{}),...(figure?{FOREST_FIGURE:1}:{}),...(board?{SAWN_WOOD:1}:{}),...(workshirt?{WORK_SHIRT:1}:{}),...(patch?{PACK_PATCH:1}:{}),...(material?{WORKWEAR:1,[material.toUpperCase()]:1}:{}),...(quilted?{QUILTED:1}:{}),...(stock?{TOOL_STOCK:1}:{}),...(polish!=null?{TOOL_STEEL:1}:{})},
     side: THREE.DoubleSide,
-    uniforms: { ...shared,uWearWet:shared.uWearWet??shared.uRain??{value:0},uRiverHem:shared.uRiverHem??{value:new THREE.Vector2(0,0)},...(patch?{tPatch:{value:patch}}:{}),...(material==='eyes'?{uBlink:{value:0},uGaze:{value:0},uLidL:col(L),uLidM:col(M),uLidS:col(S)}:{}),...(material==='hair'?{uHatHem:{value:1.805}}:{}),...(material==='skin'?{uBeard:{value:0},uWhisker:col([.25,.18,.13])}:{}),uDistanceHaze:{value:1},uCloth:{value:skinned?1:0},uTimber:{value:stock&&polish==null?1:0},uPolish:{value:polish??0}, uL: col(L), uM: col(M), uS: col(S), uL2: col(L2), uM2: col(M2), uS2: col(S2), uOwn: col(A), uOwn2: col(A2), uSplit: { value: split }, uGrain: { value: grain } },
+    uniforms: { ...shared,uWearWet:shared.uWearWet??shared.uRain??{value:0},uRiverHem:shared.uRiverHem??{value:new THREE.Vector4()},...(patch?{tPatch:{value:patch}}:{}),...(material==='eyes'?{uBlink:{value:0},uGaze:{value:0},uLidL:col(L),uLidM:col(M),uLidS:col(S)}:{}),...(material==='hair'?{uHatHem:{value:1.805}}:{}),...(material==='skin'?{uBeard:{value:0},uWhisker:col([.25,.18,.13])}:{}),uDistanceHaze:{value:1},uCloth:{value:skinned?1:0},uTimber:{value:stock&&polish==null?1:0},uPolish:{value:polish??0}, uL: col(L), uM: col(M), uS: col(S), uL2: col(L2), uM2: col(M2), uS2: col(S2), uOwn: col(A), uOwn2: col(A2), uSplit: { value: split }, uGrain: { value: grain } },
     vertexShader: skinned ? /* glsl */ `
       #include <common>
       #include <skinning_pars_vertex>
@@ -203,7 +203,7 @@ export const DAY = {
 
 /** palettes: any of DAY's to paint him otherwise (another hour, other clothes). */
 export async function createFigure(sceneShared, onProgress, palettes = {}, appearance = {}) {
-  const shared={...sceneShared,uWearWet:{value:0},uRiverHem:{value:new THREE.Vector2()}};
+  const shared={...sceneShared,uWearWet:{value:0},uRiverHem:{value:new THREE.Vector4()}};
   const { PACK, HAT, SHIRT, TROUSERS, SKIN, BOOTS, HAIR, EYES } = { ...DAY, ...palettes };
   const man = await loadMan({ base: './figure/', onProgress });
   const figurePaint=(light,palette,options)=>paint(light,palette,{...options,figure:true});
@@ -255,7 +255,7 @@ export async function createFigure(sceneShared, onProgress, palettes = {}, appea
   });
   if (shoes) parts.push({ mesh: shoes, count: 70, style: () => ({ pal: 3, size: [0.045, 0.085], dir: FWD }) });
   if (hair) parts.push({ mesh: hair, count: 36, accept:p=>p.y<1.757, style: () => ({ pal: 4, size: [0.010, 0.024], dir: UP }) });
-  const bodyDabs = pinDabs(shared, [SHIRT, TROUSERS, SKIN, BOOTS, HAIR], parts,{surface:true});
+  const bodyDabs = pinDabs(shared, [SHIRT, TROUSERS, SKIN, BOOTS, HAIR], parts,{surface:true,garment:true});
   dabs.add(bodyDabs.mesh);
 
   const eyes=partOf(/high-poly/),eyeUniforms=eyes?.material.uniforms;
@@ -292,7 +292,9 @@ export async function createFigure(sceneShared, onProgress, palettes = {}, appea
   return { man, hatMount:wardrobe.hatMount, hat:wardrobe.hat, headwear:wardrobe.headwear, pack, dabs, update, setAppearance,
     weather(dt,rain,shelter,heat,water,feetY=0){
       shared.uWearWet.value=workwearWetness(shared.uWearWet.value,dt,rain,shelter,heat);
-      shared.uRiverHem.value.set(feetY+(water?.dampHem||0),water?.wetStrength||0);
+      const hem=water?.dampHem||0;
+      shared.uRiverHem.value.set(water?.wet?water.level:feetY+hem,water?.wetStrength||0,hem,water?.weight||0);
+      return shared.uWearWet.value;
     }
   };
 }

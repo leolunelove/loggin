@@ -89,3 +89,13 @@ test('the river has distinct immediate splash and boot sounds, cached variations
   assert.notDeepEqual(hit.slice(200,300),waterSamples(rate,false,2).slice(200,300));
  }
 });
+
+test('damp soles play alternating quiet takes and become silent as the soles dry',async()=>{
+ const {a,c}=await engine(),p={x:0,z:0};
+ const fresh=a.dampStep(p,1),fading=a.dampStep(p,.33),river=a.water(p,.5,true);
+ assert.ok(fresh.level.gain.value<river.level.gain.value&&fading.level.gain.value<fresh.level.gain.value);
+ assert.notEqual(fresh.source.buffer,fading.source.buffer);
+ const n=c.sources.length;assert.equal(a.dampStep(p,.05),undefined);
+ await a.start(false);assert.equal(a.dampStep(p,.95),undefined);assert.equal(c.sources.length,n);
+ clearInterval(a.birds);
+});

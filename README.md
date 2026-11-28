@@ -42,7 +42,9 @@ Approach from either side, straight on or at an angle. A low section with a clea
 
 Approach a settled trunk **along its length** to walk on it. Fell a tree toward the river from the landward side and, if it spans both banks, you can cross on the same bark you just cut. His left arm reaches out for balance and his right hand carries the axe low. Release movement to stop, reverse to retrace your steps, or continue to a clear spot on the far bank. **Space** jumps off.
 
-Jump or step off the side of a river trunk and the splash follows your fall. He catches his weight on the bed, keeps the drawn axe high in his right hand and takes shorter steps in deeper water. Release movement after falling in to let him find a clear bank. Use **WASD** or the stick to take over, then release to stand still. You can also walk into the shallows directly. Wet cuffs and boots dry gradually on shore.
+Jump or step off the side of a river trunk and the splash follows your fall. He catches his weight on the bed, keeps the drawn axe high in his right hand and takes shorter steps in deeper water. Release movement after falling in to let him find a clear bank. Use **WASD** or the stick to take over, then release to stand still. You can also walk into the shallows directly. Water drips from the soaked part of his trousers. His boots press down the grass and leave alternating wet tread marks that fade on the walk home. Rain washes them away faster.
+
+Press **E** beside the bench at a completed campfire to warm up. He sets his pack and axe beside him, rubs his palms and holds them toward the fire while the damp line recedes on his clothes. Once dry, he rests his hands on his knees. **E** or movement gets him up at any point.
 
 Walk close to a tree or doorframe and he turns his shoulder to pass. A free palm meets the bark or timber and releases as you walk on. With the axe drawn, his axe hand keeps its grip. Eye-high saplings bend as he ducks through them, and a rising step changes his balance and the clearance of his leading boot. These gestures follow your movement automatically.
 

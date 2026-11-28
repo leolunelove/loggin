@@ -65,7 +65,7 @@ export class RiverFooting {
     this.sampled=false;this.wet=false;this.level=-Infinity;this.depth=0;this.weight=0;this.raise=0;
     this.plants=null;this.impact=0;this.plantAge=Infinity;this.catchAge=Infinity;
     this.shore=null;this.seekBank=false;this.stall=0;
-    this.beat=null;this.travel=0;this.deepest=0;this.exitPending=false;this.dryAge=Infinity;this.dampHem=0;this.wetStrength=0;
+    this.beat=null;this.travel=0;this.deepest=0;this.exitPending=false;this.dryAge=Infinity;this.dryClothes();
   }
 
   observe(dt,p,wasGrounded,downward,airTime){
@@ -110,8 +110,36 @@ export class RiverFooting {
     if(this.raise<.002)this.raise=0;
     if(this.weight<.002)this.weight=0;
     if(this.wet&&p.grounded)this.travel+=Math.min(.18,speed*dt);
-    this.dampHem=Math.max(depth+(this.wet?.085+this.catchStrength()*.25:0),this.dampHem-dt*.012,0);
-    this.wetStrength=this.wet?Math.min(1,this.wetStrength+dt*3.6):Math.max(0,this.wetStrength-dt*.035);
+    if(this.wet&&depth>0){
+      const splash=this.catchStrength();
+      const line=depth+.055+.23*splash;
+      this.dampHem=Math.max(this.dampHem,line);
+      const soak=.25+.75*smoothstep(line,.06,.76);
+      this.wetStrength=Math.max(this.wetStrength,Math.min(soak,this.wetStrength+dt*3.6));
+      const sole=Math.min(1,.55+depth*3.8);
+      for(const side of ['l','r'])this.soles[side]=Math.max(this.soles[side],Math.min(sole,this.soles[side]+dt*5.5));
+      this.dripping=Math.max(this.dripping,Math.min(soak,this.dripping+dt*2.9));
+    }
+  }
+
+  dryClothes(){
+    this.wetStrength=0;this.dampHem=0;this.dripping=0;this.soles={l:0,r:0};
+  }
+
+  dry(dt,heat,shelter=0){
+    if(this.wet||dt<=0)return;
+    const warmth=clamp(heat,0,1),cover=clamp(shelter,0,1);
+    this.wetStrength=Math.max(0,this.wetStrength-dt*(.0038+.0019*cover+.048*warmth));
+    this.dampHem=this.wetStrength?Math.max(.04,this.dampHem-dt*(.0012+.017*warmth)):0;
+    this.dripping=Math.min(this.wetStrength,Math.max(0,this.dripping-dt*(.014+.052*warmth)));
+    for(const side of ['l','r'])this.soles[side]=Math.max(0,this.soles[side]-dt*(.0042+.056*warmth));
+  }
+
+  printFrom(side){
+    const before=this.soles[side];
+    if(before<.065)return 0;
+    this.soles[side]=Math.max(0,before-(.008+.014*before));
+    return before;
   }
 
   cuffStrength(){

@@ -84,7 +84,9 @@ export class Follow {
     const skyLook=(1-blend)*THREE.MathUtils.smoothstep(-this.pitch,.38,1.28);
     const boom=THREE.MathUtils.lerp(THREE.MathUtils.lerp(this.want,this.shoulderDistance,blend),1.45,skyLook);
     if(this.rest){
-      const r=this.rest,focus=r.target,orbit=r.orbit||0,tilt=r.tilt||0;
+      const rest=this.rest,blend=rest.warm||0;
+      const r=blend>.001&&rest.warmEye?{...rest,position:rest.position.clone().lerp(rest.warmEye,blend),target:rest.target.clone().lerp(rest.warmFocus,blend)}:rest;
+      const focus=r.target,orbit=r.orbit||0,tilt=r.tilt||0;
       this.restCheck=(this.restCheck||0)-dt;
       if(!this.restShot||this.restCheck<=0||Math.abs(orbit-this.lastOrbit)>.012||Math.abs(tilt-this.lastTilt)>.012){
         this.restShot=firesideEye(r,castRay,groundAt,this.restShot?.angle);

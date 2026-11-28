@@ -48,8 +48,17 @@ vec3 materialPigment(vec3 c, vec3 low, vec3 mid, vec3 high, vec3 p, vec3 normal,
       c*=1.+(smoothstep(.51,.66,stroke)-.40)*.12*closeDetail;
     #endif
     #if defined(CANVAS) || defined(CLOTH) || defined(LEATHER)
-      float soaked=(1.-smoothstep(-.045,.055,vWorld.y-uRiverHem.x+(bristle-.5)*.055))*uRiverHem.y;
-      c*=mix(vec3(1.),vec3(.67,.73,.77),soaked);
+      float wetEdge=vWorld.y-uRiverHem.x;
+      float saturation=uRiverHem.y;
+      #ifdef GARMENT_BIND
+        // Once ashore the tide mark belongs to the fabric, even on bent knees.
+        wetEdge=mix(p.y-uRiverHem.z,wetEdge,uRiverHem.w);
+      #else
+        saturation*=uRiverHem.w;
+      #endif
+      float soaked=(1.-smoothstep(-.043,.060,wetEdge+(bristle-.5)*.058))*saturation;
+      c*=mix(vec3(1.),vec3(.59,.66,.70),soaked);
+      c+=vec3(.018,.024,.026)*soaked*smoothstep(.70,.83,bristle)*sky;
     #endif
     #if defined(CANVAS) || defined(CLOTH)
       float fleck=smoothstep(.53,.77,bristle+.08*wash);

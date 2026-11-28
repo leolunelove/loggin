@@ -529,7 +529,7 @@ export class Lumberjack {
    if(this.seated&&!this.paused&&(inp.interactPressed||(this.held&&!this.seatActionHeld)||Math.hypot(inp.move.x,inp.move.y)>.15))this.standFromBench();
    this.seatActionHeld=this.held;
    if(this.seated&&!this.paused){this.seat.orbit=THREE.MathUtils.clamp((this.seat.orbit||0)-inp.look.x,-.55,.55);this.seat.tilt=THREE.MathUtils.clamp((this.seat.tilt||0)+inp.look.y,-.5,.65);}
-   this.follow.rest=this.seated?{...this.seat.camera,orbit:this.seat.orbit,tilt:this.seat.tilt}:null;
+   this.follow.rest=this.seated?{...this.seat.camera,orbit:this.seat.orbit,tilt:this.seat.tilt,warm:this.fireRest?.reach||0}:null;
    inp.move={x:0,y:0};inp.look={x:0,y:0};inp.zoom=0;inp.sprint=false;inp.jump=false;this.held=false;this.swing=null;this.lockedTree=null;return;
   }
   const inactive=!this.started||this.paused||this.sleeping||(!this.touch&&!this.input.active&&inp.device!=='pad');
@@ -655,7 +655,7 @@ export class Lumberjack {
  }
  sitOnBench(){
   if(this.seat||this.state.fire<12||!this.home.nearBench(this.player.feet,this.state))return;
-  this.seat=this.home.bench;this.seat.orbit=0;this.seat.tilt=0;this.seated=true;this.seatWeight=0;this.seatActionHeld=this.held;this.swing=null;this.lockedTree=null;this.cancelDelivery();this.follow.rest={...this.seat.camera};this.syncCapture();
+  this.seat=this.home.bench;this.fireRest={age:0,reach:0};this.seat.orbit=0;this.seat.tilt=0;this.seated=true;this.seatWeight=0;this.seatActionHeld=this.held;this.swing=null;this.lockedTree=null;this.cancelDelivery();this.follow.rest={...this.seat.camera};this.syncCapture();
  }
  standFromBench(){this.seated=false;this.follow.rest=null;this.input.clear();this.held=false;}
  toggleAxe(){
@@ -761,7 +761,8 @@ export class Lumberjack {
   if(s&&!s.hit)s.contact=this.swingPoint(s);
   const seated=!!this.seat;
   const previousSeat=this.seatWeight||0;
-  this.seatWeight=THREE.MathUtils.clamp(previousSeat+(this.seated?dt/.65:-dt/.5),0,1);
+  const seatDt=this.paused||(typeof document!=='undefined'&&document.hidden)?0:dt;
+  this.seatWeight=THREE.MathUtils.clamp(previousSeat+(this.seated?seatDt/.65:-seatDt/.5),0,1);
   const onBench=THREE.MathUtils.smoothstep(this.seatWeight,.24,.97);
   if(seated)this.figure.pack.restAtBench(this.seat,onBench);
   const packed=!s&&(this.state.axeStowed||this.insideShack||this.indoorPlace>=0||this.delivery||this.cart?.towing||this.seat);
@@ -803,7 +804,13 @@ export class Lumberjack {
   if(s)s.lastEdge=blade;
   this.unloadAnimation.update(dt,this.delivery,this.state);
   if(seated){
-    seatedPose(this.figure.man,this.animator,this.unloadAnimation,this.seat,this.seatWeight*this.seatWeight*(3-2*this.seatWeight));
+    if(this.fireRest){
+      const rest=this.fireRest,damp=Math.max(this.player.water?.wetStrength||0,this.rainWet||0);
+      if(this.seated)rest.age+=seatDt;
+      const reach=this.seated&&this.state.fire>=12?THREE.MathUtils.smoothstep(damp,.018,.38):0;
+      rest.reach=THREE.MathUtils.damp(rest.reach,reach,reach>rest.reach?2.4:1.5,seatDt);
+    }
+    seatedPose(this.figure.man,this.animator,this.unloadAnimation,this.seat,this.seatWeight*this.seatWeight*(3-2*this.seatWeight),this.fireRest);
     const pack=this.figure.pack;pack.restAtBench(this.seat,onBench);
     if(this.stowWeight>=.74){
       pack.axeLoop.getWorldPosition(this.axe.position);pack.axeLoop.getWorldQuaternion(this.axe.quaternion);this.axe.updateMatrixWorld(true);
@@ -822,10 +829,13 @@ export class Lumberjack {
   if(balancing)balanceArm(this.player,this.figure.man,this.animator);
   if(wading&&!s&&!this.sight)wadeArm(this.player,this.figure.man,this.animator);
   if(inp?.playing)this.player.water?.bootfall(this.player,this.figure.man,this.animator.phase);
+  if(this.started&&seatDt>0&&!this.externalSaveChange)this.wetTrail?.update(dt,this.player,this.figure.man,this.animator,{
+    walking:!!inp?.playing&&!seated&&!furnished&&!this.delivery,onTrail:this.onTrail,rain:this.weather?.rain||0,
+  });
   if(crossing)vaultPalm(crossing,this.figure.man,this.animator);
   this.cabinQuilt?.update(this.cabin,this.figure.man.bones);
   this.cart?.pose();this.axePaint.update();
-  if(this.seat&&!this.seated&&this.seatWeight===0){this.seat=null;this.syncCapture();}
+  if(this.seat&&!this.seated&&this.seatWeight===0){this.seat=null;this.fireRest=null;this.syncCapture();}
  }
  makeStump(t){
   if(t.stump)return;const g=new THREE.CylinderGeometry(t.r*.92,t.r*1.25,.44,10);const m=new THREE.Mesh(g,[this.woodPaint,this.cutPaint,this.woodPaint]);m.position.set(t.x,t.y+.18,t.z);this.scene.add(m);t.stump=m;
@@ -907,7 +917,7 @@ export class Lumberjack {
  }
  updateDaylight(dt){
   if(this.sleeping){if(!document.hidden&&!this.externalSaveChange)this.sleepAge+=dt;$('sleep-fade').style.opacity=sleepFade(this.sleepAge);
-   if(this.sleepAge>=.7&&!this.sleepApplied){this.sleepApplied=true;sleepUntilMorning(this.state);this.player.endurance?.replenish();this.save();$('sleep-message').textContent=`Morning · Day ${this.state.day}`;}
+   if(this.sleepAge>=.7&&!this.sleepApplied){this.sleepApplied=true;sleepUntilMorning(this.state);this.player.endurance?.replenish();this.player.water?.dryClothes();this.wetTrail?.reset();this.rainWet=this.figure?.weather?.(3600,0,1,0,this.player.water,this.player.feet?.y);this.save();$('sleep-message').textContent=`Morning · Day ${this.state.day}`;}
    if(this.sleepAge>=2){this.sleeping=false;this.paused=false;this.cabin.waking=true;this.cabin.stage='rise';this.input.lockable=!this.touch;this.input.clear();$('sleep-fade').hidden=true;$('sleep-message').textContent='Resting at camp…';this.syncCapture();this.toast('A fresh morning in the woods.');}
   }else if(this.started&&!this.paused&&!document.hidden&&this.cabin?.kind!=='bed'){advanceClock(this.state,dt);this.clockSave=(this.clockSave||0)+dt;if(this.clockSave>=30){this.clockSave=0;this.save();}}
   const light=daylightAt(this.state.hour),u=this.shared;
@@ -963,8 +973,11 @@ export class Lumberjack {
   }else this.floorTravel=.31;
   const cover=Math.max(this.field.dry(this.player.feet)?.82:0,shelterAt(weatherHome.group.position,weatherState,this.player.feet));
   const hearth=this.home.fire?.position,feet=this.player.feet;
-  const heat=this.state.fire>=12&&hearth?Math.max(0,1-Math.hypot(feet.x-hearth.x,feet.z-hearth.z)/4.6):0;
-  this.figure.weather(dt,forecast.rain,cover>0?1:0,heat,this.player.water,feet.y);
+  const distance=hearth?Math.hypot(feet.x-hearth.x,feet.z-hearth.z):Infinity;
+  const heat=this.state.fire>=12?(1-THREE.MathUtils.smoothstep(distance,1.4,4.6))*(1-.23*forecast.rain):0;
+  const fireHeat=this.state.fire>=12?Math.max(heat,this.seated?this.seatWeight*(1-.24*forecast.rain):0):0;
+  this.player.water?.dry(active?dt:0,fireHeat,cover);
+  this.rainWet=this.figure.weather(active?dt:0,forecast.rain,cover>0?1:0,fireHeat,this.player.water,feet.y);
   if(this.started)this.audio.updateRain(forecast.rain,cover,!document.hidden);
   this.home.fire?.update(this.time,this.camera,1-this.shared.uDaylight.value);
   if(this.started&&this.home.fire)this.audio.updateFire(this.home.fire.position,this.state.fire>=12&&!document.hidden,this.insideShack);
@@ -974,6 +987,7 @@ export class Lumberjack {
       this.waterWake?.disturb(event.point,event.impact,event.velocity,!!event.falling);
       this.audio.water(event.point,event.impact,!event.falling);
     }
+    if(event.kind==='dampStep'&&active)this.audio.dampStep(event.point,event.wet);
     if(event.kind==='timberStep'&&this.started)this.audio.boardStep(event.point,.25);
     if(event.kind==='timberPalm'&&this.started)this.audio.boardStep(event.point,.12);
     if(event.kind!=='land'||event.impact<.1||!this.started||this.player.water?.wet)continue;

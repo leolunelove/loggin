@@ -18,6 +18,7 @@ import {plantTrunk} from './world/woodland-physics.js';
 import { createSky } from './world/sky.js';
 import { createLeaves } from './world/leaves.js';
 import { createKick } from './world/kick.js';
+import {WetTrail} from './world/wet-trail.js';
 import { createShade } from './oilpaint/shade.js';
 import { createFrame } from './oilpaint/finish.js';
 import { createFigure } from './figure/figure.js';
@@ -127,6 +128,7 @@ player.bankHeightAt=heightAt;player.riverTangent=riverTangent;
 const input = new Input(renderer.domElement, { pads: !capture && !q.has('nopad') });
 const game = new Lumberjack({scene,camera,renderer,shared,forest,player,input,figure,animator,physics,RAPIER,shade,heightAt,follow,home});
 game.waterWake=river.wake;
+game.wetTrail=new WetTrail(shared,floor.bootPress);scene.add(game.wetTrail.group);
 physics.step();
 lap('figure');
 

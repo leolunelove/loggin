@@ -69,7 +69,7 @@ export class Player {
     this.ray.dir = { x: 0, y: -1, z: 0 };
     const hit = this.world.castRayAndGetNormal(this.ray, maxDist, true, undefined, PLAYER_GROUPS, this.collider);
     if (!hit) return null;
-    return { y: fromY - hit.timeOfImpact, normal: new THREE.Vector3(hit.normal.x, hit.normal.y, hit.normal.z) };
+    return { y: fromY - hit.timeOfImpact, normal: new THREE.Vector3(hit.normal.x, hit.normal.y, hit.normal.z), collider:hit.collider };
   }
 
   handSurface(origin,dir,max){

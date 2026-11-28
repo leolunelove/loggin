@@ -80,6 +80,7 @@ void makeDab(inout Dab d) {
 // a clump fan out from its foot. A clump keeps its place and its height; far off there are fewer, a little broader.
 const growth = /* glsl */ `
 uniform vec2 uHome;
+uniform vec4 uBoots[8];uniform int uBootCount;uniform float uPressTime;
 void makeDab(inout Dab d) {
   vec2 cell; float sub;
   if (!ringCell(40.0, false, cell, sub)) { d.alive = 0.0; return; }
@@ -114,11 +115,22 @@ void makeDab(inout Dab d) {
   c = jitter(c, f.zwx, 0.55);
   float sway = sin(uTime * (1.6 + f.z) + f.w * 40.0) * (0.04 + 0.1 * gust);
   vec2 lean = fan * mix(0.9 + 1.3 * f.y, 0.12 + 0.4 * f.y, grass) + uWind.xy * (0.08 + 0.6 * gust + sway);
-  d.dir = normalize(vec3(lean.x, 1.0, lean.y));
+  // Litter springs up behind each planted boot. Only nearby blades need the contacts.
+  float pressed=0.;
+  if(uBootCount>0&&distance(xz,uFocus.xz)<5.){
+    for(int i=0;i<8;i++){
+      if(i>=uBootCount)break;
+      vec4 boot=uBoots[i];
+      float contact=(1.-smoothstep(.095,.31,distance(foot,boot.xz)))*smoothstep(0.,1.35,boot.w-uPressTime);
+      pressed=max(pressed,contact*(1.-smoothstep(.17,.33,abs(P.y-boot.y))));
+    }
+  }
+  lean+=fan*2.6*pressed;
+  d.dir = normalize(vec3(lean.x, 1.-.85*pressed, lean.y));
   d.pos = P - vec3(0.0, 0.02, 0.0);
   float tall = mix(0.45, 0.85, f.z) * mix(1.0, 1.3, m.g) * mix(0.72, 1.0, grass);
   // a frond is a broad curved stroke that arches over; a blade of grass a thin straight one
-  d.size = vec2(mix(0.17, 0.04, grass) * big * (0.8 + 0.5 * f.x), tall);
+  d.size = vec2(mix(0.17, 0.04, grass) * big * (0.8 + 0.5 * f.x), tall*(1.-.66*pressed));
   d.cell = grass > 0.5 ? floor(f.y * 2.99) : (f.x > 0.5 ? 3.0 : 7.0);
   d.c1 = hazed(c, P);
   d.c2 = hazed(jitter(c * 1.2, f.xzy, 0.8), P);
@@ -132,8 +144,9 @@ export function createFloor(shared) {
   shared.uHome ??= { value: new Vector2(10000,10000) };
   shared.uCabinBounds??={value:Array.from({length:3},()=>new THREE.Vector4(0,0,0,0))};
   const carpetRings = groundRings(shared, { head: LITTER+buildings, body: carpet, per: 3, n: 192, cell0: 0.14, levels: 6, minPx: [5, 9], maxPx: [4000, 4000], cells: [0, 8] });
-  const growthRings = groundRings(shared, { head: LITTER+buildings, body: growth, per: 6, n: 96, cell0: 0.42, levels: 4, minPx: [2.5, 12], maxPx: [60, 420], cells: [0, 4] });
+  const bootPress={uBoots:{value:Array.from({length:8},()=>new THREE.Vector4())},uBootCount:{value:0},uPressTime:{value:0}};
+  const growthRings = groundRings({...shared,...bootPress}, { head: LITTER+buildings, body: growth, per: 6, n: 96, cell0: 0.42, levels: 4, minPx: [2.5, 12], maxPx: [60, 420], cells: [0, 4] });
   const group = new THREE.Group();
   group.add(carpetRings.group, growthRings.group);
-  return { group, follow(x, z) { carpetRings.follow(x, z); growthRings.follow(x, z); } };
+  return { group, bootPress, follow(x, z) { carpetRings.follow(x, z); growthRings.follow(x, z); } };
 }

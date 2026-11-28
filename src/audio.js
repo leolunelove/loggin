@@ -1,5 +1,5 @@
 import {timberSamples,furnishingSamples} from './timber-audio.js';
-import {waterSamples} from './water-audio.js';
+import {dampSoleSamples,waterSamples} from './water-audio.js';
 import {rainSamples} from './rain-audio.js';
 import {rainMix} from './weather.js';
 import {fireSamples,fireMix} from './fire-audio.js';
@@ -145,6 +145,16 @@ export class ForestAudio {
     }
     return this.sample(name,{position,gain:step?.09+.55*force:.20+.77*force,
       rate:(step?1.15:1.12)-.28*force+.065*(this.random()-.5)});
+  }
+  dampStep(position,wet){
+    const c=this.context;if(!c||!this.on||wet<.10)return;
+    const take=((this.lastDamp??-1)+1+Math.floor(this.random()*2))%3;this.lastDamp=take;
+    const name='damp-sole-'+take;
+    if(!this.buffers.has(name)){
+      const data=dampSoleSamples(c.sampleRate,take),buffer=c.createBuffer(1,data.length,c.sampleRate);
+      buffer.getChannelData(0).set(data);this.buffers.set(name,buffer);
+    }
+    return this.sample(name,{position,gain:.032+.135*wet,rate:.91+this.random()*.17});
   }
   boardStep(position,load){
     if(!this.context||!this.on)return;

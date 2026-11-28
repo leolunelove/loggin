@@ -8,7 +8,7 @@ import { dabMaterial, dabGeometry, dabMesh } from './dabs.js';
  * palettes: [[light, half-tone, shade, (its own colour, for a lamp's light)], ...]. parts: [{ mesh, count, accept(p), style(p, n) -> { pal, size: [across, along], dir } }],
  * where p and n are a point of the mesh and its normal in the pose it was made in.
  */
-export function pinDabs(shared, palettes, parts, {surface=false}={}) {
+export function pinDabs(shared, palettes, parts, {surface=false,garment=false}={}) {
   let seed = 9151;
   const rand = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
   const pins = [], batches = [];
@@ -74,6 +74,7 @@ export function pinDabs(shared, palettes, parts, {surface=false}={}) {
   const aPos = new Float32Array(count * 3), aDir = new Float32Array(count * 3), aNrm = new Float32Array(count * 3), aData = new Float32Array(count * 4);
   pins.forEach((pin, i) => aData.set([pin.seed, pin.size[0], pin.size[1], pin.pal], i * 4));
   const geometry = dabGeometry(count, { aPos: [aPos, 3], aDir: [aDir, 3], aNrm: [aNrm, 3], aVisible: [aVisible, 1] }, true);
+  if(garment)geometry.setAttribute('aClothHeight',new THREE.InstancedBufferAttribute(Float32Array.from(pins,p=>p.p.y),1));
   geometry.setAttribute('aData', new THREE.InstancedBufferAttribute(aData, 4));
   const colors = k => ({value: palettes.map(p => new THREE.Vector3(...(p[k] ?? p[0])))});
   const paletteUniforms = {FIG_L:colors(0), FIG_M:colors(1), FIG_S:colors(2), FIG_A:colors(3)};
@@ -81,8 +82,8 @@ export function pinDabs(shared, palettes, parts, {surface=false}={}) {
   const mesh = dabMesh(geometry, dabMaterial(shared, {
     head: /* glsl */ `
       in vec3 aPos; in vec3 aDir; in vec3 aNrm; in vec4 aData; in float aVisible;
-      uniform float uWearWet; uniform vec2 uRiverHem; uniform vec3 FIG_L[${n}], FIG_M[${n}], FIG_S[${n}], FIG_A[${n}];`,
-    uniforms: {...paletteUniforms,uWearWet:shared.uWearWet??shared.uRain??{value:0},uRiverHem:shared.uRiverHem??{value:new THREE.Vector2()}},
+      ${garment?'in float aClothHeight;':''} uniform float uWearWet; uniform vec4 uRiverHem; uniform vec3 FIG_L[${n}], FIG_M[${n}], FIG_S[${n}], FIG_A[${n}];`,
+    uniforms: {...paletteUniforms,uWearWet:shared.uWearWet??shared.uRain??{value:0},uRiverHem:shared.uRiverHem??{value:new THREE.Vector4()}},
     body: /* glsl */ `
       void makeDab(inout Dab d) {
         if (aVisible < 0.5) { d.alive = 0.0; return; }
@@ -105,7 +106,9 @@ export function pinDabs(shared, palettes, parts, {surface=false}={}) {
         d.dir = aDir;
         d.size = aData.yz * (0.8 + 0.45 * r.y);
         ${surface?`c*=1.-uWearWet*(.115+.10*max(Nn.y,0.));
-        c*=1.-.25*uRiverHem.y*(1.-smoothstep(-.05,.065,aPos.y-uRiverHem.x));
+        float edge=aPos.y-uRiverHem.x;
+        ${garment?'edge=mix(aClothHeight-uRiverHem.z,edge,uRiverHem.w);':''}
+        c*=1.-.30*uRiverHem.y*${garment?'1.':'uRiverHem.w'}*(1.-smoothstep(-.05,.065,edge));
         d.c1=hazeFacing(c,aPos,1.,Nn,.87);
         d.c2=hazeFacing(jitter(c*1.085,r.wxy,.23),aPos,1.,Nn,.87);`:`d.c1=hazed(c,aPos);
         d.c2=hazed(jitter(c*1.22,r.wxy,.5),aPos);`}

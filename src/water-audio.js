@@ -33,3 +33,21 @@ export function waterSamples(rate,step,take=0){
   for(let i=0;i<out.length;i++)out[i]*=(step?.69:.86)/peak*Math.min(1,(out.length-1-i)/(.018*rate));
   return out;
 }
+
+// Leather compressing against the ground, followed by a few quiet beads.
+export function dampSoleSamples(rate,take){
+  const out=new Float32Array(Math.ceil(rate*.23));
+  let seed=8197+take*2387,low=0,mid=0,phase=.6*take;
+  const soft=1-Math.exp(-2*Math.PI*215/rate),snap=1-Math.exp(-2*Math.PI*1600/rate);
+  for(let i=0;i<out.length;i++){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    const noise=seed/2147483648-1,t=i/rate;
+    low+=soft*(noise-low);mid+=snap*(noise-mid);
+    const press=(1-Math.exp(-t*170))*Math.exp(-t*(33+3*take));
+    const lift=Math.max(0,t-.050-.007*take);
+    const peel=(1-Math.exp(-lift*280))*Math.exp(-lift*39);
+    phase+=2*Math.PI*(480+take*120+380*Math.exp(-lift*45))/rate;
+    out[i]=low*press*1.9+(mid-low+.12*Math.sin(phase))*peel*.55;
+  }
+  return out;
+}
