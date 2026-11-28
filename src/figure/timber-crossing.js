@@ -8,17 +8,27 @@ export const TIMBER_COMMIT_PHASE=.19;
 
 // A felled bole keeps its bend and taper. Sample the station we are actually
 // approaching rather than aiming the player at the middle of a tree.
+export function settledTimber(c,loaded=false){
+  if(!c?.isValid())return false;
+  if(c.fieldSection)return !c.fieldSection.ready&&c.fieldSection.g.visible;
+  const part=c.fallenPart;
+  if(!part||part.trunk!==c||part.inFlight||part.length<.90||!part.body.isDynamic()||part.owner.available(part)!==null)return false;
+  const body=part.body;
+  // A supported length can rock under a boot. Boarding checks are stricter
+  // than keeping one's footing through that brief movement.
+  return body.isSleeping()||(V().copy(body.linvel()).lengthSq()<=(loaded?.78:.105)&&V().copy(body.angvel()).lengthSq()<=(loaded?.30:.09));
+}
+
 function timberAt(c,hit){
+  if(!settledTimber(c))return null;
   if(c.fieldSection){
-    const t=c.fieldSection;if(t.ready||!t.g.visible)return null;
+    const t=c.fieldSection;
     const tangent=V(0,0,1).applyQuaternion(t.g.quaternion);
     const middle=V().copy(c.translation()),at=clamp(hit.clone().sub(middle).dot(tangent),-.55,.55);
     return {centre:middle.addScaledVector(tangent,at),tangent,radius:t.r,skin:c};
   }
   const part=c.fallenPart;
-  if(!part||part.trunk!==c||part.inFlight||part.length<.90||!part.body.isDynamic()||part.owner.available(part)!==null)return null;
   const body=part.body;
-  if(!body.isSleeping()&&(V().copy(body.linvel()).lengthSq()>.105||V().copy(body.angvel()).lengthSq()>.09))return null;
   const owner=part.owner,wood=owner.wood,at=clamp(owner.local(part,hit).y,part.lo,part.hi);
   const tangent=wood.centre(Math.min(part.hi,at+.25)).sub(wood.centre(Math.max(part.lo,at-.25))).applyQuaternion(body.rotation()).normalize();
   return {centre:owner.worldPoint(part,wood.centre(at)),tangent,radius:wood.radius(at),skin:part.skin};

@@ -1,6 +1,6 @@
 import {RANGE_GLSL,tileDabs,tileTrunks,silhouettes,nearTile} from './forest-distance.js';
 import {WORLD} from './seed.js';
-import {riverDistance} from './river.js';
+import {riverDistance,riverSurfaceAt} from './river.js';
 // The wood: tall beeches with a scatter of birch, maple and old oak, thinned along the way and opened at the
 // clearing. Trunks and limbs are real shapes that carry the underpainting; bark, twigs and every leaf mass are
 // dabs. Trees close to the way are painted in full, those behind them with fewer, larger touches, and the furthest
@@ -294,6 +294,12 @@ export function createForest(shared) {
       // its stem
       const dir = v.set(lx - x, ly - y, lz - z).normalize();
       barkDabs.push(x + dir.x * tall * 0.3, y + tall * 0.3, z + dir.z * tall * 0.3, dir.x, dir.y, dir.z, dir.z, 0, -dir.x, rand() * 1000, 0.05, MAPLE, tall * 0.75);
+    }
+    // Preserve the seed sequence for every other plant on the banks.
+    if(riverSurfaceAt(x,z,heightAt)>y+.16){
+      leafDabs.length=plant.leaf[0]*10;
+      barkDabs.length=plant.bark[0]*13;
+      continue;
     }
     plant.leaf.push(leafDabs.length/10);plant.bark.push(barkDabs.length/13);brushPlants.push(plant);
   }

@@ -1,6 +1,6 @@
 import {WORLD} from './world/seed.js';
 import {characterPalettes} from './appearance.js';
-import {createRiver,riverPhase} from './world/river.js';
+import {createRiver,riverPhase,riverSurfaceAt} from './world/river.js';
 // A wanderer in an autumn wood, painted in oils. Third person; walk, run, jump; nothing to do yet but be there.
 // Shown with ?scene=autumn (src/scenes.js).
 //   ?capture       no clock: window.lab.step(dt, n) advances it (for stills and films)
@@ -122,6 +122,7 @@ const spawn = new THREE.Vector3(startX, heightAt(startX, startZ), startZ);
 const player = new Player({ RAPIER, world: physics, man, animator, spawn, yaw: Math.PI });
 const follow = new Follow(camera);
 follow.yaw = Math.PI;
+player.waterAt=(x,z)=>riverSurfaceAt(x,z,heightAt);
 const input = new Input(renderer.domElement, { pads: !capture && !q.has('nopad') });
 const game = new Lumberjack({scene,camera,renderer,shared,forest,player,input,figure,animator,physics,RAPIER,shade,heightAt,follow,home});
 physics.step();
@@ -151,7 +152,7 @@ function air(x, y, z, out) {
 }
 
 function respawn() {
-  player.crossing=null;player.crossCheck=0;player.crossSettle=0;
+  player.crossing=null;player.balance=null;player.balanceWeight=0;player.crossCheck=0;player.crossSettle=0;
   const half = player.halfHeight();
   player.body.setTranslation({ x: spawn.x, y: spawn.y + player.t.radius + half + 0.05, z: spawn.z }, true);
   physics.propagateModifiedBodyPositionsToColliders();
@@ -185,7 +186,7 @@ function tick(dt,draw=true) {
   animator.armClearance(dt);
   if (player.mode === 'move' && !player.strafe) animator.leanInto(dt, player.turnRate, player.speed, player.accelF);
   else animator.leanInto(dt, 0, 0, 0);
-  const onGround = player.grounded && !player.crossing && player.mode !== 'jump' && player.mode !== 'air';
+  const onGround = player.grounded && !player.crossing && !player.balance && player.mode !== 'jump' && player.mode !== 'air';
   animator.placeFeet(dt, (x, z, from) => player.ground(x, z, from, 1.4), root.y, onGround ? 1 : 0);
   man.object.updateMatrixWorld(true);
   game.pose(dt,inp);
@@ -217,7 +218,7 @@ window.lab = {
   setInput(fn) { input.override = fn; },
   /** Puts him at (x, z) on the ground, facing (fx, fz), with the eye behind him. */
   teleport(x, z, fx, fz) {
-    player.crossing=null;player.crossCheck=0;player.crossSettle=0;
+    player.crossing=null;player.balance=null;player.balanceWeight=0;player.crossCheck=0;player.crossSettle=0;
     const y = heightAt(x, z), half = player.halfHeight();
     player.body.setTranslation({ x, y: y + player.t.radius + half + 0.05, z }, true);
     physics.propagateModifiedBodyPositionsToColliders();

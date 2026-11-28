@@ -40,6 +40,8 @@ Hold **Alt** while moving to walk, or toggle walking with **Caps Lock**. Walk in
 
 Approach from either side, straight on or at an angle. A low section with a clear landing works on trees you fell and on windthrows along the trail. Turn away before takeoff to break off the approach. **Space** still gives you a manual jump.
 
+Approach a settled trunk **along its length** to walk on it. Fell a tree toward the river from the landward side and, if it spans both banks, you can cross on the same bark you just cut. His left arm reaches out for balance and his right hand carries the axe low. Release movement to stop, reverse to retrace your steps, or continue to a clear spot on the far bank. **Space** jumps off.
+
 Walk close to a tree or doorframe and he turns his shoulder to pass. A free palm meets the bark or timber and releases as you walk on. With the axe drawn, his axe hand keeps its grip. Eye-high saplings bend as he ducks through them, and a rising step changes his balance and the clearance of his leading boot. These gestures follow your movement automatically.
 
 ## Walk into your shack

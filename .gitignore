@@ -12,6 +12,7 @@ shots/*
 !public/changelog/turning-in-and-waking.mp4
 !public/changelog/woodland-walk.mp4
 !public/changelog/over-the-timber.mp4
+!public/changelog/across-the-river.mp4
 *.log
 .env
 .test/

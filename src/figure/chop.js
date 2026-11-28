@@ -169,6 +169,12 @@ export class ChopAnimation {
    carry.y-=.30;
    carryPalm.lerp(carry,vault);carryQ.slerp(axeRotation(forward,2.82,-.35),vault);
   }
+  const balancing=!swing&&!sight?(motion?.balanceWeight||0):0;
+  if(balancing){
+   const carry=point(b.upperarm_r).addScaledVector(right,.145).addScaledVector(forward,.095);
+   carry.y-=.43;
+   carryPalm.lerp(carry,balancing);carryQ.slerp(axeRotation(forward,2.36,-.34),balancing);
+  }
   const plane=swing?.sight||sight;
   let inward=null,along=null;
   if(plane?.cutLine){
@@ -192,7 +198,7 @@ export class ChopAnimation {
    carryQ.slerp(set,ready*.50);
   }
   const carryPosition=carryPalm.clone().addScaledVector(gripAt(carryGrip).applyQuaternion(carryQ),-scale);
-  let position=carryPosition.clone(),rotation=carryQ.clone(),leftWeight=grasp*(1-vault),slide=THREE.MathUtils.lerp(.08+.215*running,.17,ready),gripY=carryGrip,workingGrip=wrist,contactEdge=axeBlade(tier);
+  let position=carryPosition.clone(),rotation=carryQ.clone(),leftWeight=grasp*(1-vault)*(1-balancing),slide=THREE.MathUtils.lerp(.08+.215*running,.17,ready),gripY=carryGrip,workingGrip=wrist,contactEdge=axeBlade(tier);
   if(swing){
    const mark=swing.sight?swing.contact:swing.t;
    const aim=swing.free?new THREE.Vector3(Math.sin(swing.yaw),0,Math.cos(swing.yaw)):new THREE.Vector3(mark.x-body.position.x,0,mark.z-body.position.z).normalize();
@@ -378,6 +384,11 @@ export class ChopAnimation {
      if(slide)this.shoulderOffsets.push(slide);
     }
     const pole=body.position.clone().addScaledVector(right,side==='r'?.8:-.8).addScaledVector(forward,.12);pole.y+=1.05;
+    if(side==='r'&&balancing){
+     const elbow=point(b.upperarm_r).addScaledVector(right,.14).addScaledVector(forward,-.17);
+     elbow.y-=.33;
+     pole.lerp(elbow,balancing);
+    }
     this.metrics[side]=solveArm(b[`upperarm_${side}`],b[`lowerarm_${side}`],b[`hand_${side}`],wrist,pole,q,weight);
     for(const f of animator.fingerPoses||[])if(f.bone.name.endsWith('_'+side))f.bone.quaternion.slerp(f.fist,.9*weight);
    }

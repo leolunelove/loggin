@@ -21,6 +21,7 @@ import {seatedPose} from './figure/sit.js';
 import {cabinActivity,guideCabinWalk,advanceCabin,nearestGuestBed} from './world/cabin-activity.js';
 import {bedBeats,bedPoint} from './bed-motion.js';
 import {crossingPose,vaultPalm} from './figure/crossing-pose.js';
+import {balancePosture,balanceArm} from './figure/balance-pose.js';
 import {TIMBER_COMMIT_PHASE} from './figure/timber-crossing.js';
 import {TrailContact} from './figure/trail-contact.js';
 import {pressPillow} from './world/bed-pillow.js';
@@ -772,9 +773,11 @@ export class Lumberjack {
   const guards=()=>this.axeOwner.guards(this.figure.man,this.figure.pack,this.figure.headwear??this.figure.hat);
   const furnished=!!this.cabin&&this.cabin.stage!=='walk';
   const crossing=this.player.crossing;
-  const free=!!inp?.playing&&!crossing&&!s&&!this.sight&&!inp.aimHeld&&!this.drawStroke&&!this.seat&&!this.cabin&&!this.delivery&&!this.cart?.towing&&this.player.grounded;
+  const balancing=this.player.balanceWeight>.002&&!crossing&&!s&&!this.sight&&!this.seat&&!this.cabin&&!this.delivery&&!this.cart?.towing;
+  const free=!!inp?.playing&&!balancing&&!crossing&&!s&&!this.sight&&!inp.aimHeld&&!this.drawStroke&&!this.seat&&!this.cabin&&!this.delivery&&!this.cart?.towing&&this.player.grounded;
   this.trailContact?.sense(dt,this.player,this.forest,this.insideShack||this.indoorPlace>=0,free,!!inp&&Math.hypot(inp.move.x,inp.move.y)>.12);
   this.trailContact?.posture(this.figure.man,this.animator);
+  if(balancing)balancePosture(this.player,this.figure.man,this.animator);
   if(crossing)crossingPose(crossing,this.figure.man,this.animator);
   if(seated||furnished)this.heldAxe.stow();
   this.chopAnimation.update(dt,s,this.state.axe,seated||furnished?null:this.heldAxe,guards,{weight:this.stowWeight,loop:this.figure.pack.axeLoop},this.sight,this.player);
@@ -818,6 +821,7 @@ export class Lumberjack {
     }
   }
   this.trailContact?.hand(dt,this.figure.man,this.animator,this.chopAnimation.metrics);
+  if(balancing)balanceArm(this.player,this.figure.man,this.animator);
   if(crossing)vaultPalm(crossing,this.figure.man,this.animator);
   this.cabinQuilt?.update(this.cabin,this.figure.man.bones);
   this.cart?.pose();this.axePaint.update();
@@ -966,6 +970,7 @@ export class Lumberjack {
   if(this.started&&this.home.fire)this.audio.updateFire(this.home.fire.position,this.state.fire>=12&&!document.hidden,this.insideShack);
   stepChips(this,dt);
   for(const event of this.player.events.splice(0)){
+    if(event.kind==='timberStep'&&this.started)this.audio.boardStep(event.point,.25);
     if(event.kind==='timberPalm'&&this.started)this.audio.boardStep(event.point,.12);
     if(event.kind!=='land'||event.impact<.1||!this.started)continue;
     this.audio.brushSound('ground',this.player.feet,.25+.5*event.impact);

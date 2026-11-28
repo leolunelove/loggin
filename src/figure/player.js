@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { rootAt } from './man.js';
 import { Endurance } from '../effort.js';
 import {findCrossing,advanceCrossing} from './timber-crossing.js';
+import {findBalance,advanceBalance} from './timber-balance.js';
 import {AXE_GROUPS,PLAYER_GROUPS} from '../world/woodland-physics.js';
 
 const damp = (a, b, rate, dt) => b + (a - b) * Math.exp(-rate * dt);
@@ -54,7 +55,7 @@ export class Player {
     this.moveAngle = 0;
     this.strafe = false;
     this.events = [];
-    this.crossing=null;this.crossCheck=0;this.crossSettle=0;
+    this.crossing=null;this.balance=null;this.balanceWeight=0;this.crossCheck=0;this.crossSettle=0;
     this.endurance=new Endurance();this.jumpBuffer=0;this.coyote=0;this.load=0;this.actualSpeed=0;
   }
 
@@ -117,20 +118,38 @@ export class Player {
     if(this.load!==load){this.load=load;this.kcc.setCharacterMass(58+22*load);}
     const walking=Math.hypot(input.move.x,input.move.y)>.1;
     const sprint=!!input.sprint&&!input.walk&&walking&&(!input.strafe||input.move.y>.7)&&!input.cartSpeed;
-    if(active)this.endurance.update(dt,{sprinting:sprint&&this.grounded&&this.actualSpeed>1.65,moving:walking,load,lunch:input.provisioned,resting:input.resting});
+    if(active)this.endurance.update(dt,{sprinting:sprint&&!this.balance&&this.grounded&&this.actualSpeed>1.65,moving:walking,load,lunch:input.provisioned,resting:input.resting});
     if(this.endurance.exhausted)input={...input,sprint:false};
     const want=this.intent(input,camYaw);
     this.crossCheck=Math.max(0,this.crossCheck-dt);
-    if(input.allowTimber&&!this.crossing&&!this.crossCheck&&this.grounded&&want.mag>.12&&!input.jump&&
+    if(input.allowTimber&&!this.crossing&&!this.balance&&!this.crossCheck&&this.grounded&&want.mag>.12&&!input.jump&&
       (this.mode==='move'||this.mode==='start')){
       this.crossCheck=.06;
-      this.crossing=findCrossing(this,want,input.walk);
-      if(this.crossing){
-        this.crossController??=this.world.createCharacterController(.016);
-        if(A.state.kind!=='loco')A.enter(A.locoState({strafe:false}),.12);
-        this.mode='crossing';this.jumpBuffer=0;this.blocked=0;
+      this.balance=findBalance(this,want);
+      if(!this.balance)this.crossing=findCrossing(this,want,input.walk);
+      if(this.crossing||this.balance){
+        if(this.crossing)this.crossController??=this.world.createCharacterController(.016);
+        if(A.state.kind!=='loco'||this.balance)A.enter(A.locoState({strafe:false}),.14);
+        if(this.balance)this.balance.lead=(A.phase||0)<.5?'l':'r';
+        this.mode=this.balance?'balance':'crossing';this.jumpBuffer=0;this.blocked=0;
       }
     }
+    if(this.balance){
+      const result=advanceBalance(this,this.balance,dt,want,active,input.allowTimber,input.jump);
+      if(!result){
+        if(active){
+          const balance=this.balance,weight=balance.stage==='dismount'?1-THREE.MathUtils.smootherstep(balance.age,balance.duration*.40,balance.duration):1;
+          this.balanceWeight=damp(this.balanceWeight,weight,11,dt);
+        }
+        return;
+      }
+      this.balance=null;this.crossCheck=.45;this.crossSettle=.18;
+      this.grounded=result!=='lost';this.vel.y=Math.min(0,this.vel.y);this.mode='move';
+      this.strafe=!!input.strafe;this.lastYaw=this.yaw;this.prevSpeed=this.speed;
+      A.lock=null;A.lockOff=null;A.enter(A.locoState({strafe:this.strafe}),.16);
+    }
+    this.balanceWeight=damp(this.balanceWeight,0,13,dt);
+    if(this.balanceWeight<.002)this.balanceWeight=0;
     if(this.crossing){
       const result=advanceCrossing(this,this.crossing,dt,want,active,input.allowTimber&&!input.jump);
       if(!result)return;
@@ -440,6 +459,10 @@ export class Player {
 
   /** The visual root: where the clips' floor goes. Follows steps softly, slopes exactly. */
   visualRoot(dt) {
+    if(this.balance){
+      this.visualY=damp(this.visualY,Math.min(this.feet.y+.033,this.balance.visualY),22,dt);
+      return new THREE.Vector3(this.feet.x,this.visualY,this.feet.z);
+    }
     const a=this.crossing;
     if(a){
       const t=a.distance/a.length;
