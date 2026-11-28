@@ -18,12 +18,12 @@ test('a load guides to an open drop, with stable bearings near a boundary and ex
 });
 test('a saved bearing is valid for a discovered home, the shack or automatic guidance',()=>{
   const s=freshState();s.places[0].found=true;
-  for(const [input,expect] of [['home','home'],[0,0],[2,null],['bogus',null],[null,null]])assert.equal(sanitize({...s,destination:input}).destination,expect);
+  for(const [input,expect] of [['home','home'],['creek','creek'],[0,0],[2,null],['bogus',null],[null,null]])assert.equal(sanitize({...s,destination:input}).destination,expect);
 });
 test('camp objectives follow actual tool, shed, mill, building and woodland progress',()=>{
   const s=freshState();assert.match(campObjective(s).detail,/birch/);
   s.carried=8;assert.match(campObjective(s).detail,/bearing/);s.shed=40;assert.match(campObjective(s).title,/felling axe/);
-  s.axe=1;assert.match(campObjective(s).title,/Sawmill/);s.sawmill=40;assert.match(campObjective(s).title,/porch/);
+  s.axe=1;assert.match(campObjective(s).title,/Sawmill/);s.sawmill=40;assert.match(campObjective(s).title,/crossing/);s.woodland.creek.stage=3;assert.match(campObjective(s).title,/porch/);
   s.porch=12;assert.match(campObjective(s).title,/extension/);s.lodge=24;assert.match(campObjective(s).title,/homes/);
   for(const p of s.places)Object.assign(p,{found:true,wood:24,planks:8,trail:40});
   assert.match(campObjective(s).title,/handcart/);

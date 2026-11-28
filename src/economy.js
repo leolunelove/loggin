@@ -36,7 +36,7 @@ export function sanitize(data) {
   if(data?.millJob&&s.sawmill===40){const remaining=Number(data.millJob.remaining);if(Number.isFinite(remaining)&&remaining>0)s.millJob={remaining:Math.min(3,remaining)};}
   s.places=freshPlaces().map((p,i)=>{const old=data?.places?.[i];return {found:old?.found===true,wood:Math.max(0,Math.min(24,Math.floor(Number(old?.wood)||0))),planks:Math.max(0,Math.min(8,Math.floor(Number(old?.planks)||0))),trail:Math.max(0,Math.min(40,Math.floor(Number(old?.trail)||0)))};});
   const dest=data?.destination;
-  s.destination=dest==='home'||(Number.isInteger(dest)&&s.places[dest]?.found)?dest:null;
+  s.destination=['home','creek'].includes(dest)||(Number.isInteger(dest)&&s.places[dest]?.found)?dest:null;
   s.fire=Math.max(0,Math.min(12,Math.floor(Number(data?.fire)||0)));
   s.day=Math.max(1,Math.min(1000000,Math.floor(Number(data?.day)||1)));
   const hour=Number(data?.hour);s.hour=data?.hour!=null&&Number.isFinite(hour)?Math.max(0,Math.min(23.999999,hour)):9;

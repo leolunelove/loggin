@@ -12,7 +12,7 @@ export function settledTimber(c,loaded=false){
   if(!c?.isValid())return false;
   if(c.fieldSection)return !c.fieldSection.ready&&c.fieldSection.g.visible;
   const part=c.fallenPart;
-  if(!part||part.trunk!==c||part.inFlight||part.length<.90||!part.body.isDynamic()||part.owner.available(part)!==null)return false;
+  if(!part||part.creekDeck||part.trunk!==c||part.inFlight||part.length<.90||!part.body.isDynamic()||part.owner.available(part)!==null)return false;
   const body=part.body;
   // A supported length can rock under a boot. Boarding checks are stricter
   // than keeping one's footing through that brief movement.

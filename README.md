@@ -67,6 +67,16 @@ After the woodshed, open **U → Camp** near the shack.
 - Spend 12 planks on the visible camp porch to cut milling time to 2 seconds.
 - Then spend 24 planks on a cabin extension, adding a visible rear room and 32 carrying capacity.
 
+## Birch crossing
+
+Follow **U → Woodland → Birch crossing → Follow the crossing bearing**, then press **E** near either bank. A long fallen birch and a coil of rope are ready near camp. You can also secure a suitable tree you fell across the river. It needs to span both banks above the water.
+
+Use the rope on site, lay the near half for 4 planks, then finish the deck for another 4 planks. Each delivery adds permanent visible work and survives a reload. The finished crossing has a broad deck, short solid ramps and wheel curbs. The approaches open into trails. A timber landing, log rack and lantern appear on the eastern bank.
+
+The landing connects directly to shared camp stock. Stack a bag there and every home can spend those logs immediately. Build a handcart there for 8 planks or use the one you already own. Invite the hauler for 16 ordinary logs. His first trip uses the crossing. He slows and gives way when you meet on the deck. **R** beside the cart opens its normal controls, so you can also take the handles and pull it across yourself.
+
+Press E at the crossing to stack your bag or send an available hauler on a round. The hauler collects the actual timber left on the rack and brings it home. Collected loads retain the existing shared balance.
+
 ## Life along the trails
 
 A restored home's ledger has **Home**, **Trail & cart** and **Projects** pages. Stored wood is shared instantly. You can spend it at another home while the hauler is still on the road.

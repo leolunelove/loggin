@@ -10,6 +10,7 @@ import {plantTrunk} from './world/woodland-physics.js';
 import {campObjective,chooseBearing} from './camp-guidance.js';
 import {woodcraft} from './world/woodcraft.js';
 import {createHandcart} from './world/handcart.js';
+import {createCreekCrossing} from './world/creek-crossing.js';
 import {createFieldwork} from './world/fieldwork.js';
 import {outpostPage,cartPage,haulStatus} from './woodland-ui.js';
 import {PROJECT,FINDS,cartCapacity,useSpecialty,contributeLocal,hireHauler,noteFreight,figuredTree,strokePower,packedLunch,recoveryAge} from './woodland.js';
@@ -109,6 +110,7 @@ export class Lumberjack {
   const craft=woodcraft(shared);
   this.exploration=createSettlements(this,craft);this.exploration.sync(this.state);
   this.field=createFieldwork(this,craft);this.field.sync();
+  this.creek=createCreekCrossing(this,craft);
   this.cart=createHandcart(this,craft);this.cart.update(0);shade.refresh();
   this.bind();this.renderHud();this.updateSaveNote();this.applyQuality();
  }
@@ -160,6 +162,7 @@ export class Lumberjack {
   $('sleep').onclick=()=>leaveDesk('bed');
   $('outpost-project').onclick=e=>this.networkAction(e);
   $('cart-project').onclick=e=>this.networkAction(e);
+  $('creek-project').onclick=e=>{const b=e.target.closest('[data-creek]');if(b&&!b.disabled)this.creek.action(b.dataset.creek);};
   $('field-action').onclick=()=>{if(this.started&&!this.paused)this.useFieldKey();};
   $('change-outfit').onclick=()=>{$('settings').addEventListener('close',()=>window.dispatchEvent(new CustomEvent('loggin:outfitter',{detail:this})),{once:true});$('settings').close();};
   this.showBenchSection=section=>{
@@ -172,7 +175,7 @@ export class Lumberjack {
   $('skill-hud').onclick=()=>this.openSkills();
   $('woodland-notes').onclick=e=>{
     const mark=e.target.closest('[data-bearing]');if(!mark)return;
-    const id=mark.dataset.bearing,destination=id==='auto'?null:id==='home'?id:Number(id);
+    const id=mark.dataset.bearing,destination=id==='auto'?null:['home','creek'].includes(id)?id:Number(id);
     if(typeof destination==='number'&&!this.state.places[destination]?.found)return;
     this.state.destination=destination;this.lastBearing=null;this.save();this.renderUpgrades();
     $('woodland-notes').querySelector('[data-bearing="'+id+'"]')?.focus();
@@ -293,7 +296,7 @@ export class Lumberjack {
   else changed=useSpecialty(s,i,action);
   if(!changed)return;
   if(structure){this.exploration.sync(s);this.field.sync();this.shade.refresh();}
-  this.cart.update(0);this.field.syncSupplies();this.campUiKey=null;this.renderHud();this.save();
+  this.cart.update(0);this.field.syncSupplies();this.creek?.sync();this.campUiKey=null;this.renderHud();this.save();
   if(atCart){replaceRows($('cart-project'),cartPage(this),'data-outpost');if(action==='hitch'||action==='dispatch')this.closeToForest($('cart-panel'));}
   else this.renderOutpost();
   if(action==='meal')this.toast('Orchard lunch · Brisker sprint for three camp hours');
@@ -332,11 +335,12 @@ export class Lumberjack {
   this.swing=null;this.field.sync();this.save();this.toast(k>=0?'Tree released for felling':'Tree reserved · A white blaze marks it');return true;
  }
  interactLocal(local){
+  if(local.type==='creek'){this.creek.inspect();return;}
   const w=this.state.woodland;
   if(local.type==='find'){if(w.finds.includes(local.item.key))return;w.finds.push(local.item.key);this.field.sync();this.findKey=local.item.key;this.open('field-note');}
   else if(local.type==='meal'){if(!useSpecialty(this.state,0,'meal'))return;this.toast('Orchard lunch · Brisker sprint for three camp hours');}
   else {const n=depositWood(this.state);if(!n)return;noteFreight(this.state,local.item.i,n);this.audio.stack(this.player.feet,n);this.toast(n+' logs stacked · Available at every home');}
-  this.field.syncSupplies();this.renderHud();this.save();
+  this.field.syncSupplies();this.creek?.sync();this.renderHud();this.save();
  }
  openSkills(){
   if(!this.started||this.sleeping||(this.paused&&!$('upgrades').open))return;
@@ -380,7 +384,7 @@ export class Lumberjack {
   replaceRows($('upgrade-list'),toolsHtml,'data-buy');
   const w=s.woodland;
   const pin=(id,label)=>`<button class="journal-button bearing-choice" data-bearing="${id??'auto'}" aria-pressed="${s.destination===id}">${label}</button>`;
-  $('woodland-notes').innerHTML='<section class="journal-row"><h3>Compass bearing</h3><p>With timber in your bag, follow the nearest open drop. Mark a home to keep it in sight.</p>'+pin(null,'Automatic')+pin('home','My shack')+'</section>'+PLACES.map((place,i)=>{
+  $('woodland-notes').innerHTML='<section class="journal-row"><h3>Compass bearing</h3><p>With timber in your bag, follow the nearest open drop. Mark a home to keep it in sight.</p>'+pin(null,'Automatic')+pin('home','My shack')+'</section><section class="journal-row"><h3>Birch crossing</h3><p>A fallen tree and a coil of rope beside the river near camp. Lash it, add two halves of decking, then let the handcart use the new route.</p>'+pin('creek',s.destination==='creek'?'Marked on compass':'Follow the crossing bearing')+'</section>'+PLACES.map((place,i)=>{
     const p=s.places[i],body=p.found?(restored(p)?['Apple kitchen · Lunch each morning','East-bank expedition rack','Axes and cart fittings'][i]:'Repair the home with 24 logs and 8 planks'):['Look west for three apple trees.','Follow the river north to the landing.','Find the ridge beyond the orchard.'][i];
     return '<section class="journal-row patch-row">'+(p.found?'<img src="./pennant/'+PATCH_FILES[i]+'.webp" alt="Earned discovery patch">':'<span class="unknown" aria-hidden="true"></span>')+'<div><h3>'+(p.found?place.name:['Orchard','River stop','Logging lodge'][i])+'</h3><p>'+body+'</p>'+(p.found?'<p>'+p.trail+' / 40 trail logs</p>'+pin(i,s.destination===i?'Marked on compass':'Mark on compass'):'')+'</div></section>';
   }).join('')+'<section class="journal-row"><h3>Field notes</h3><p>'+w.reserved.length+' reserved trees · '+w.finds.length+' / 3 discoveries</p>'+w.finds.map(k=>'<p>'+FINDS[k].name+' · '+FINDS[k].reward+'</p>').join('')+(w.cart.built?'<p>'+haulStatus(s)+'</p>':'')+'</section>';
@@ -515,12 +519,12 @@ export class Lumberjack {
     inp.look={x:0,y:0};return;
   }
   if(this.exploration){
-    inp.trailBoost=this.onTrail=this.exploration.onTrail(this.player.feet,this.state)||this.field?.onSteps(this.player.feet);
+    inp.trailBoost=this.onTrail=this.exploration.onTrail(this.player.feet,this.state)||this.field?.onSteps(this.player.feet)||this.creek?.onTrail(this.player.feet);
     inp.provisioned=packedLunch(this.state);
     const i=this.exploration.nearest(this.player.feet),active=this.started&&!this.paused&&!this.sleeping;
     this.indoorPlace=i>=0&&this.exploration.sites[i].contains(this.player.feet)?i:-1;
     if(active&&i>=0&&!this.state.places[i].found){this.state.places[i].found=true;this.campUiKey=null;this.renderHud();this.toast(PLACES[i].name+' · New bag patch');this.save();}
-    if(active&&!this.cabin&&!toolOnly&&!this.swing&&i>=0&&!this.field?.fieldAction(this.player.feet,this.state)&&(inp.interactPressed||(this.held&&!this.outpostHeld))){this.placeIndex=i;this.placeTab='home';this.open('outpost');}
+    if(active&&!this.cabin&&!toolOnly&&!this.swing&&i>=0&&!this.creek?.nearby(this.player.feet)&&!this.field?.fieldAction(this.player.feet,this.state)&&(inp.interactPressed||(this.held&&!this.outpostHeld))){this.placeIndex=i;this.placeTab='home';this.open('outpost');}
     this.outpostHeld=this.held;
   }
 
@@ -556,7 +560,7 @@ export class Lumberjack {
     this.lockedTree=null;this.swing=null;inp.cartSpeed=this.onTrail?3.5:1.18;inp.strafe=false;inp.sprint=false;
     this.follow.look(inp.look,dt);inp.look={x:0,y:0};return;
   }
-  const local=this.field?.fieldAction(this.player.feet,this.state);
+  const local=this.creek?.nearby(this.player.feet)||this.field?.fieldAction(this.player.feet,this.state);
   if(local&&!toolOnly&&!this.swing&&!inactive&&(inp.interactPressed||(this.held&&!this.fieldHeld))){
     this.fieldHeld=true;this.swing=null;this.interactLocal(local);return;
   }
@@ -767,7 +771,7 @@ export class Lumberjack {
   this.seatWeight=THREE.MathUtils.clamp(previousSeat+(this.seated?seatDt/.65:-seatDt/.5),0,1);
   const onBench=THREE.MathUtils.smoothstep(this.seatWeight,.24,.97);
   if(seated)this.figure.pack.restAtBench(this.seat,onBench);
-  const packed=!s&&(this.state.axeStowed||this.insideShack||this.indoorPlace>=0||this.delivery||this.cart?.towing||this.seat);
+  const packed=!s&&(this.state.axeStowed||this.insideShack||this.indoorPlace>=0||this.delivery||this.cart?.towing||this.seat||this.creek?.busy);
   this.stowWeight=THREE.MathUtils.clamp(this.stowWeight+(packed?dt/.38:-dt/.29),0,1);
   const guards=()=>this.axeOwner.guards(this.figure.man,this.figure.pack,this.figure.headwear??this.figure.hat);
   const furnished=!!this.cabin&&this.cabin.stage!=='walk';
@@ -780,7 +784,7 @@ export class Lumberjack {
   if(wading)wadePosture(this.player,this.figure.man,this.animator);
   if(balancing)balancePosture(this.player,this.figure.man,this.animator);
   if(crossing)crossingPose(crossing,this.figure.man,this.animator);
-  if(seated||furnished)this.heldAxe.stow();
+  if(seated||furnished||this.creek?.busy)this.heldAxe.stow();
   this.chopAnimation.update(dt,s,this.state.axe,seated||furnished?null:this.heldAxe,guards,{weight:this.stowWeight,loop:this.figure.pack.axeLoop},this.sight,this.player);
   const {contact,blade}=this.chopAnimation.metrics;
   const driving=s&&!s.hit&&s.poseProgress>=.34&&s.poseProgress<=.59;
@@ -831,6 +835,7 @@ export class Lumberjack {
   if(balancing)balanceArm(this.player,this.figure.man,this.animator);
   if(wading&&!s&&!this.sight)wadeArm(this.player,this.figure.man,this.animator);
   this.coatPeg?.pose();
+  this.creek?.pose();
   if(inp?.playing)this.player.water?.bootfall(this.player,this.figure.man,this.animator.phase);
   if(this.started&&seatDt>0&&!this.externalSaveChange)this.wetTrail?.update(dt,this.player,this.figure.man,this.animator,{
     walking:!!inp?.playing&&!seated&&!furnished&&!this.delivery&&!this.coatPeg?.busy,onTrail:this.onTrail,rain:this.weather?.rain||0,
@@ -948,10 +953,10 @@ export class Lumberjack {
   this.forest.updateDistance(this.camera.position);this.field.updateLights(u.uNight.value);
   const active=this.started&&!this.paused&&!document.hidden;
   if(active&&(this.input.active||this.touch||this.seat))this.playTime+=dt;
-  if(this.lastSupplyDay!==this.state.day){this.lastSupplyDay=this.state.day;this.field.syncSupplies();}
+  if(this.lastSupplyDay!==this.state.day){this.lastSupplyDay=this.state.day;this.field.syncSupplies();this.creek?.sync();}
   const freightBefore=this.state.woodland.cart.load;
   if(this.cart.update(active?dt:0)){
-    this.field.syncSupplies();this.save();
+    this.field.syncSupplies();this.creek?.sync();this.save();
     const moved=Math.abs(this.state.woodland.cart.load-freightBefore);
     if(moved)this.audio.stack(this.cart.axle.position,moved);
   }
@@ -1000,6 +1005,7 @@ export class Lumberjack {
   this.coatPeg?.update(active?dt:0);
   this.waterWake?.update(active?dt:0);
   this.updateTimber();
+  this.creek?.update(active?dt:0);
   updateTimberDrops(this,dt,this.started&&!this.paused&&!this.sleeping&&!this.externalSaveChange&&!document.hidden&&!this.insideShack&&this.indoorPlace<0&&!this.delivery&&!this.seat);
   for(let i=this.falling.length-1;i>=0;i--){
     const f=this.falling[i];if(!f.t.fallen){this.audio.updateFall(f.sound,1);this.falling.splice(i,1);continue;}f.age+=dt;const pose=treeFallPose(f.plan,f.age);
@@ -1036,7 +1042,9 @@ export class Lumberjack {
   const c=s.woodland.cart;
   if(c.built&&!c.running&&!this.cart.towing&&cartCapacity(s)-c.load>=s.carried)
     points.push({id:'cart',label:'Handcart',position:this.cart.axle.position,delivery:true});
-  const point=chooseBearing(points,feet,s.carried,s.destination,this.lastBearing);
+  if(this.creek){points.push(this.creek.bearing());if(s.woodland.creek.stage===3)points.push({id:'creek-rack',label:'Eastern timber landing',position:this.creek.rack.getWorldPosition(new THREE.Vector3()),delivery:true});}
+  const destination=s.destination??(!s.carried&&s.sawmill===40&&s.woodland.creek?.stage<3?'creek':null);
+  const point=chooseBearing(points,feet,s.carried,destination,this.lastBearing);
   this.lastBearing=point.id;
   const dx=point.position.x-feet.x,dz=point.position.z-feet.z;
   $('home-distance').textContent=point.label+' · '+Math.ceil(Math.hypot(dx,dz))+' m'+(this.onTrail?' · Trail +25%':'');
@@ -1068,7 +1076,7 @@ export class Lumberjack {
   }else aimStatus.textContent=this.lockedTree?'Tree locked · Q to release':'';
   if(this.seat&&this.started&&!this.paused){$('home-marker').hidden=true;$('target').hidden=true;$('action').hidden=false;$('chop').disabled=!this.seated;$('chop-key').textContent='E / LMB';$('action-text').textContent=this.seated?'Stand up':'Standing up…';$('context').textContent='Take your time · Mouse to look · WASD to stand';return;}
   if(this.cabin||this.coatPeg?.busy){$('target').hidden=true;$('action').hidden=true;return;}
-  const local=this.field?.fieldAction(this.player.feet,this.state);
+  const local=this.creek?.nearby(this.player.feet)||this.field?.fieldAction(this.player.feet,this.state);
   if(!this.sight&&local&&this.started&&!this.paused){$('target').hidden=true;$('action').hidden=false;$('chop').disabled=local.type==='rack'&&!this.state.carried;$('chop-key').textContent='E';$('action-text').textContent=local.title;$('context').textContent=local.note;return;}
   if(this.cart?.towing&&this.started&&!this.paused){$('target').hidden=true;$('action').hidden=true;return;}
   const place=this.exploration?.nearest(this.player.feet)??-1;if(place>=0&&this.started&&!this.paused){$('target').hidden=true;$('action').hidden=false;$('chop').disabled=false;$('chop-key').textContent='E / LMB';$('action-text').textContent=PLACES[place].name;$('context').textContent=restored(this.state.places[place])?'Open the home ledger':'Examine the abandoned home';return;}

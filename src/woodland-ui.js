@@ -1,5 +1,6 @@
 import {PLACES,restored} from './exploration.js';
 import {PROJECT,FINDS,available,projectReady,cartCapacity,connected,packedLunch} from './woodland.js';
+import {CREEK_NAME} from './creek.js';
 import {canSleep} from './daylight.js';
 
 const specialties=['Orchard kitchen','River depot','Timber workshop'];
@@ -38,11 +39,12 @@ export function outpostPage(s,i,tab='home'){
 export function haulStatus(s){
   const c=s.woodland.cart;
   if(!c.built)return 'No handcart built';
-  if(c.running)return c.returning?'Hauler returning from '+PLACES[c.route].name:'Hauler bound for '+PLACES[c.route].name;
+  const destination=c.route===3?CREEK_NAME:PLACES[c.route].name;
+  if(c.running)return c.returning?'Hauler returning from '+destination:'Hauler bound for '+destination;
   return 'Handcart parked'+(c.hired?' · Hauler available':'');
 }
 export function cartPage(game){
-  const s=game.state,c=s.woodland.cart,cart=game.cart,n=cart.nearestRoute(),route=n&&game.exploration.routes[n.i],onRoute=n&&n.distance<2.5;
+  const s=game.state,c=s.woodland.cart,cart=game.cart,n=cart.nearestRoute(),route=n&&cart.routes[n.i],onRoute=n&&n.distance<2.5;
   const depot=onRoute&&Math.min(n.progress,1-n.progress)*route.length<3;
   return stockLine(s)+line(cart.towing?'Pulling the cart':haulStatus(s),c.load+' / '+cartCapacity(s)+' logs aboard · '+s.carried+' in your bag.',progress(c.load,cartCapacity(s))+
     button('stow','Stow bag · Credit shared stock',c.load<cartCapacity(s)&&s.carried>0)+button('tip','Stack load at this stop',!!depot&&c.load>0)+button('hitch',cart.towing?'Park handcart':'Take the handles'))+

@@ -9,6 +9,7 @@ export function campObjective(s) {
   if (s.axe === 0) return {title:'Equip a felling axe', detail:'Spend 12 timber at the workbench to cut hardwood.'};
   if (s.sawmill < 40) return {title:`Sawmill · ${s.sawmill} / 40 hardwood`,
     detail:s.hardwood ? `${s.hardwood} hardwood stored · Workbench → Camp` : 'Oak and maple supply the cutting bed.'};
+  if(s.woodland.creek?.stage<3)return {title:'Birch crossing · '+s.woodland.creek.stage+' / 3 stages',detail:s.woodland.creek.stage?'Take 4 planks to the river. Each half stays built.':'Mark Birch crossing under Upgrades → Woodland. Rope is waiting on the bank.'};
   for (const [key,name,cost] of [['porch','Camp porch',12],['lodge','Cabin extension',24]]) {
     if (s[key] < cost) return {title:`${name} · ${s[key]} / ${cost} planks`,
       detail:s.planks ? `${s.planks} planks stacked · Workbench → Camp` : 'Saw 8 ordinary logs into 2 planks at camp.'};

@@ -107,7 +107,7 @@ export class FallenTree{
   }
   available(part){
     const h=this.record.harvest;
-    return h&&this.parts.includes(part)&&part.body.isDynamic()&&part.length<=CARRY_LENGTH+.001&&!part.limbs.size
+    return h&&!part.creekAnchor&&this.parts.includes(part)&&part.body.isDynamic()&&part.length<=CARRY_LENGTH+.001&&!part.limbs.size
       ?timberAmount(h,this.wood.top,part.lo,part.hi):null;
   }
   take(part){
@@ -210,7 +210,7 @@ export class FallenTree{
     part.hits=this.record.kerfs.reduce((n,k)=>k.at>part.lo&&k.at<part.hi&&k.hits<3?Math.max(n,k.hits):n,0);
   }
   cut(part,p,strength){
-    if(part.inFlight||!part.body.isDynamic()||part.length<2*MIN_END+.02)return null;
+    if(part.creekAnchor||part.inFlight||!part.body.isDynamic()||part.length<2*MIN_END+.02)return null;
     if(this.record.harvest&&part.length<=CARRY_LENGTH+.001)return null;
     const at=this.local(part,p),station=THREE.MathUtils.clamp(at.y,part.lo+MIN_END,part.hi-MIN_END);
     const centre=this.wood.centre(station),radius=this.wood.radius(station);

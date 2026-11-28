@@ -8,6 +8,10 @@ export function buildTrail(origin,site,spec,heightAt,material,shared) {
   const mid=start.clone().lerp(end,.55);mid.x=start.x+(end.x-start.x)*.28;
   const curve=new THREE.CatmullRomCurve3([start,new THREE.Vector3(start.x-.7,0,origin.z-5),mid,end],false,'centripetal');
   const points=curve.getSpacedPoints(Math.max(5,Math.ceil(curve.getLength()/1.35))).map(v=>({x:Math.min(v.x,riverCenter(v.z)-6.8),z:v.z}));
+  return buildTrack(points,heightAt,material,shared);
+}
+
+export function buildTrack(points,heightAt,material,shared) {
   const group=new THREE.Group(), segments=[],distances=[0],rails=[];
   for(const [i,p] of points.entries()){
     if(i)distances.push(distances[i-1]+Math.hypot(p.x-points[i-1].x,p.z-points[i-1].z));
@@ -45,7 +49,8 @@ export function buildTrail(origin,site,spec,heightAt,material,shared) {
     const d=THREE.MathUtils.clamp(progress,0,1)*length;
     let lo=0,hi=distances.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(distances[m]<=d)lo=m;else hi=m;}
     const a=points[lo],b=points[lo+1],f=(d-distances[lo])/(distances[lo+1]-distances[lo]||1);
-    return {x:THREE.MathUtils.lerp(a.x,b.x,f),z:THREE.MathUtils.lerp(a.z,b.z,f),yaw:Math.atan2(b.x-a.x,b.z-a.z)};
+    const x=THREE.MathUtils.lerp(a.x,b.x,f),z=THREE.MathUtils.lerp(a.z,b.z,f);
+    return {x,y:heightAt(x,z),z,yaw:Math.atan2(b.x-a.x,b.z-a.z)};
   }
   function nearest(p){
     let distance=Infinity,progress=0;

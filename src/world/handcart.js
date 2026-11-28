@@ -3,12 +3,13 @@ import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {paint} from '../figure/figure.js';
 import {pinDabs} from '../oilpaint/pins.js';
 import {solveArm} from '../figure/chop.js';
-import {advanceHaul,cartCapacity,connected,noteFreight} from '../woodland.js';
+import {advanceHaul,cartCapacity,haulRouteReady,noteFreight} from '../woodland.js';
 import {depositWood} from '../economy.js';
 
 const shaftEnd=1.56;
 export function createHandcart(game,craft) {
-  const {group,box,pole,join,mats}=craft,{routes}=game.exploration;
+  const {group,box,pole,join,mats}=craft;
+  const routes=[...game.exploration.routes];if(game.creek)routes.push(game.creek.route);
   const crew=group(game.scene),axle=group(crew),body=group(axle),wheels=[],load=[],hardware=group(body);
   axle.name='Trail handcart';axle.visible=false;
   for(let i=-2;i<=2;i++)box(body,'cut',i*.19,.61,0,.18,.09,1.46);
@@ -35,8 +36,8 @@ export function createHandcart(game,craft) {
   for(const side of [-1,1])for(let i=0;i<4;i++)pole(body,'cut',[side*.32,.86,1.42+i*.033],[side*.32,.86,1.435+i*.033],.054);
   join(body);join(hardware);
   let worker=null,towing=false,initialized=false,axleTravel=0;const workerFoot=new THREE.Vector3();const loadLevels=load.map(()=>0);
-  const lengths=routes.map(r=>r.length),v=new THREE.Vector3(),left=new THREE.Vector3(),right=new THREE.Vector3();
-  let chassis=null,rock=0,rockVelocity=0;
+  const v=new THREE.Vector3(),left=new THREE.Vector3(),right=new THREE.Vector3();
+  let chassis=null,rock=0,rockVelocity=0,yieldWeight=0;
   const rims=new Set();
   function syncChassis(){
     const {physics,RAPIER:R}=game;
@@ -95,7 +96,7 @@ export function createHandcart(game,craft) {
   }
   function nearestRoute(){
     const c=game.state.woodland.cart;let best=null;
-    routes.forEach((route,i)=>{if(!connected(game.state.places[i]))return;const n=route.nearest(axle.position);if(!best||n.distance<best.distance)best={...n,i};});return best;
+    routes.forEach((route,i)=>{if(!haulRouteReady(game.state,i))return;const n=route.nearest(axle.position);if(!best||n.distance<best.distance)best={...n,i};});return best;
   }
   function dispatch(){
     const s=game.state,c=s.woodland.cart,n=nearestRoute();if(!c.hired||!n||n.distance>2.5)return false;
@@ -107,6 +108,12 @@ export function createHandcart(game,craft) {
     const s=game.state,c=s.woodland.cart;
     if(!c.built||!near(game.player.feet))return 0;
     const n=depositWood(s,Math.min(s.carried,cartCapacity(s)-c.load));c.load+=n;return n;
+  }
+  function sendToCrossing(){
+    const c=game.state.woodland.cart,n=nearestRoute();
+    if(!c.hired||game.state.woodland.creek?.stage!==3||!n||n.distance>2.5)return false;
+    Object.assign(c,{route:n.i,progress:n.progress,returning:true,nextRoute:3,running:true,wait:.45});
+    towing=false;return true;
   }
   function near(p){return axle.visible && Math.hypot(p.x-axle.position.x,p.z-axle.position.z)<2.7 && Math.abs(p.y-axle.position.y)<2.3;}
   function hitch(){if(!near(game.player.feet))return false;towing=!towing;game.state.woodland.cart.running=false;return true;}
@@ -126,8 +133,14 @@ export function createHandcart(game,craft) {
     }
     let changed=false,x,z,yaw;
     if(c.running||c.x===null){
-      if(c.running)changed=advanceHaul(s,dt,lengths);
+      if(c.running){
+        const here=routes[c.route].sample(c.progress),p=game.player.feet;
+        const nearPlayer=game.creek?.onTrail(p)&&Math.hypot(here.x-p.x,here.z-p.z)<4;
+        yieldWeight=THREE.MathUtils.damp(yieldWeight,nearPlayer?1:0,5,dt);
+        changed=advanceHaul(s,dt*(1-.75*yieldWeight),routes.map(r=>r.length));
+      }
       const p=routes[c.route].sample(c.progress);x=p.x;z=p.z;yaw=p.yaw+(c.returning?Math.PI:0);
+      if(c.route===3){x+=Math.cos(p.yaw)*yieldWeight*.20;z-=Math.sin(p.yaw)*yieldWeight*.20;}
     } else {x=c.x;z=c.z;yaw=c.yaw;}
     if(towing){
       const p=game.player.feet,dx=p.x-x,dz=p.z-z,d=Math.hypot(dx,dz);
@@ -148,15 +161,19 @@ export function createHandcart(game,craft) {
     const travel=c.x===null?0:(x-c.x)*Math.sin(midYaw)+(z-c.z)*Math.cos(midYaw);
     c.x=x;c.z=z;c.yaw=yaw;
     left.set(x+Math.cos(yaw)*.60,0,z-Math.sin(yaw)*.60);right.set(2*x-left.x,0,2*z-left.z);
-    left.y=game.heightAt(left.x,left.z);right.y=game.heightAt(right.x,right.z);
+    const ground=(x,z)=>game.creek?.surface(x,z)??game.heightAt(x,z);
+    left.y=ground(left.x,left.z);right.y=ground(right.x,right.z);
     const h=(left.y+right.y)/2;
     axle.position.set(x,h+(c.running?.114:.044),z);axle.rotation.order='YXZ';axle.rotation.y=yaw;
     axle.rotation.z=THREE.MathUtils.clamp(Math.atan2(left.y-right.y,1.2),-.20,.20);
-    const rise=game.heightAt(x+Math.sin(yaw),z+Math.cos(yaw))-h;axle.rotation.x=-Math.atan(rise);
+    const rise=ground(x+Math.sin(yaw),z+Math.cos(yaw))-h;axle.rotation.x=-Math.atan(rise);
     for(const wheel of wheels)wheel.rotation.x+=(travel-wheel.position.x*turn)/.45;
     rockVelocity+=(-rock*88-rockVelocity*8)*dt;rock+=rockVelocity*dt;
     body.rotation.z=rock;body.rotation.x=Math.sin(wheels[0].rotation.x*2)*Math.min(.012,speed*.005);hardware.visible=w.axle;
     syncChassis();
+    // A working hauler gives the player room on the narrow deck. The cart
+    // remains solid for the axe, timber and terrain during this brief pass.
+    if(chassis)for(let i=0;i<chassis.numColliders();i++)chassis.collider(i).setCollisionGroups(c.running&&yieldWeight>.02?(1<<16)|0xfffb:0xffffffff);
     axleTravel+=Math.abs(travel)+.30*Math.abs(turn);
     const fullness=c.load/cartCapacity(s),spacing=(w.axle?3.2:2.55)-.48*fullness;
     if(axleTravel>=spacing){axleTravel%=spacing;if(dt>0)game.audio.cartRoll(axle.position,fullness);}
@@ -167,7 +184,7 @@ export function createHandcart(game,craft) {
     if(c.running && !worker)createWorker();
     if(worker){const wasWalking=worker.object.visible;worker.object.visible=c.running;worker.strokes.mesh.visible=false;
       if(c.running){
-        const p=v.set(0,0,1.66).applyMatrix4(axle.matrixWorld);worker.object.position.set(p.x,game.heightAt(p.x,p.z)+.085,p.z);worker.object.rotation.y=yaw;
+        const p=v.set(0,0,1.66).applyMatrix4(axle.matrixWorld);worker.object.position.set(p.x,ground(p.x,p.z)+.085,p.z);worker.object.rotation.y=yaw;
         const stride=wasWalking&&dt>0&&workerFoot.lengthSq()>0?Math.min(3.1,workerFoot.distanceTo(worker.object.position)/dt):speed;
         workerFoot.copy(worker.object.position);
         const weight=THREE.MathUtils.clamp(stride/.85,0,1);
@@ -180,10 +197,10 @@ export function createHandcart(game,craft) {
     return changed;
   }
   function emptyAtDepot(){
-    const c=game.state.woodland.cart,n=nearestRoute();if(!n||n.distance>3.1||Math.min(n.progress,1-n.progress)*lengths[n.i]>3)return false;
+    const c=game.state.woodland.cart,n=nearestRoute();if(!n||n.distance>3.1||Math.min(n.progress,1-n.progress)*routes[n.i].length>3)return false;
     if(!c.load)return false;
     if(n.progress>.5)noteFreight(game.state,n.i,c.load);
     c.load=0;return true;
   }
-  return {group:crew,axle,update,near,strike,hitch,dispatch,stow,emptyAtDepot,nearestRoute,pose:()=>{if(towing)grip(game.figure.man);},get towing(){return towing;},park(){towing=false;}};
+  return {group:crew,routes,axle,update,near,strike,hitch,dispatch,sendToCrossing,stow,emptyAtDepot,nearestRoute,pose:()=>{if(towing)grip(game.figure.man);},get towing(){return towing;},park(){towing=false;}};
 }

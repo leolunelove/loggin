@@ -1,11 +1,13 @@
 import {cappedPower} from './woodcutting.js';
 import { restored } from './exploration.js';
+import {readCreek,creekComplete} from './creek.js';
 
 // Freight is a record of loads already credited to the common woodpile.
 const integer = (n, max) => Math.max(0, Math.min(max, Math.floor(Number(n) || 0)));
 const clamp = (n, max) => Number.isFinite(n) ? Math.max(0, Math.min(max, n)) : 0;
 export const campHour = s => (s.day - 1) * 24 + s.hour;
 export const connected = p => !!p && p.found && restored(p) && p.trail === 40;
+export const haulRouteReady=(s,i)=>i===3?creekComplete(s):connected(s.places[i]);
 export const cartCapacity = s => s.woodland.axle ? 288 : 192;
 export const packedLunch = s => (s.woodland?.fedUntil || 0) > campHour(s);
 export const PROJECT = {
@@ -26,13 +28,15 @@ export function readWoodland(value = {}) {
   return {
     lastMeal: integer(w.lastMeal, 1e6), fedUntil: clamp(w.fedUntil, 24e6),
     axle: w.axle === true, edge: w.edge === true,
+    creek:readCreek(w.creek),
     projects: Object.fromEntries(Object.entries(PROJECT).map(([k,p]) => [k,integer(w.projects?.[k],p.stages)])),
     finds: Object.keys(FINDS).filter(k => Array.isArray(w.finds) && w.finds.includes(k)),
     reserved: tags(w.reserved, 99999), sections: Array.from({length: 5}, (_,i) => integer(w.sections?.[i],3)),
     looseSections:Array.from({length:5},(_,i)=>integer(w.looseSections?.[i],7)&((1<<integer(w.sections?.[i],3))-1)),
-    freight: Array.from({length: 3}, (_,i) => integer(w.freight?.[i],1e12)),
+    freight: Array.from({length: 4}, (_,i) => integer(w.freight?.[i],1e12)),
     cart: { built: c.built === true, hired: c.built === true && c.hired === true, running: c.built === true && c.hired === true && c.running === true,
-      route: integer(c.route,2), progress: clamp(c.progress,1), returning: c.returning === true,
+      route: integer(c.route,3), progress: clamp(c.progress,1), returning: c.returning === true,
+      nextRoute: Number.isInteger(c.nextRoute)&&c.nextRoute>=0&&c.nextRoute<4?c.nextRoute:null,
       wait: clamp(c.wait,4), load: integer(c.load,w.axle === true ? 288 : 192),
       x: hasPosition ? c.x : null, z: hasPosition ? c.z : null, yaw: Number.isFinite(c.yaw) ? c.yaw : 0 },
   };
@@ -70,23 +74,24 @@ export function useSpecialty(s,i,action) {
 }
 export function hireHauler(s) {
   const c=s.woodland.cart;
-  if (!c.built || c.hired || !s.places.some(connected) || !spend(s,16,0)) return false;
+  if (!c.built || c.hired || !(s.places.some(connected)||creekComplete(s)) || !spend(s,16,0)) return false;
   c.hired=true; return true;
 }
 export function noteFreight(s,i,amount) {
-  if (i>=0 && i<3 && amount>0) s.woodland.freight[i]=Math.min(1e12,s.woodland.freight[i]+amount);
+  if (i>=0 && i<4 && amount>0) s.woodland.freight[i]=Math.min(1e12,s.woodland.freight[i]+amount);
 }
 // Each endpoint exchanges its manifest exactly once. Cargo never mutates the balance.
 export function advanceHaul(s,dt,lengths) {
   const w=s.woodland,c=w.cart;
-  if (!c.running || !c.hired || !connected(s.places[c.route]) || dt<=0) return false;
+  if (!c.running || !c.hired || !haulRouteReady(s,c.route) || dt<=0) return false;
   if (c.wait>0) { c.wait=Math.max(0,c.wait-dt); return false; }
   const advance=dt*(w.axle?2.2:1.65)/Math.max(1,lengths[c.route]);
   c.progress=clamp(c.progress+(c.returning?-advance:advance),1);
   if (c.returning && c.progress===0) {
     c.load=0;
-    const options=[1,2,3].map(n=>(c.route+n)%3).filter(i=>connected(s.places[i]));
-    c.route=options.find(i=>w.freight[i]>0)??options[0]; c.returning=false;
+    const options=Array.from({length:4},(_,i)=>(c.route+i+1)%4).filter(i=>haulRouteReady(s,i));
+    c.route=options.includes(c.nextRoute)?c.nextRoute:options.find(i=>w.freight[i]>0)??options[0];
+    c.nextRoute=null;c.returning=false;
   } else if (!c.returning && c.progress===1) {
     const take=Math.min(w.freight[c.route],cartCapacity(s)-c.load);
     w.freight[c.route]-=take; c.load+=take; c.returning=true;
