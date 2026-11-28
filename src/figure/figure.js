@@ -277,6 +277,15 @@ export async function createFigure(sceneShared, onProgress, palettes = {}, appea
     pack.update(dt);
   }
 
+  let currentLook,coatOff=false;
+  const linen=[[.78,.73,.60],[.56,.52,.43],[.29,.28,.245]];
+  function setCoatOff(off,wetness){
+    coatOff=off;wardrobe.showOuter(off);
+    if(Number.isFinite(wetness))shared.uWearWet.value=wetness;
+    const shirt=off&&currentLook.workwear===0?linen:characterPalettes(currentLook).SHIRT;
+    if(suit)tint(suit.material,shirt,TROUSERS);
+    bodyDabs.setPalette(0,shirt);
+  }
   function setAppearance(value) {
     const a=sanitizeAppearance(value),p=characterPalettes(a);
     for(const [mesh,pal,lower] of [[suit,p.SHIRT,TROUSERS],[skin,p.SKIN],[hair,p.HAIR]]) if(mesh)tint(mesh.material,pal,lower);
@@ -286,10 +295,10 @@ export async function createFigure(sceneShared, onProgress, palettes = {}, appea
     if(brows)tint(brows.material,p.HAIR.map((colour,i)=>colour.map((v,k)=>v*.67+p.SKIN[2][k]*.19)));
     if(skin){skin.material.uniforms.uBeard.value=a.beard;skin.material.uniforms.uWhisker.value.setRGB(...p.HAIR[1]);}
     bodyDabs.setPalette(0,p.SHIRT);bodyDabs.setPalette(2,p.SKIN);bodyDabs.setPalette(4,p.HAIR);
-    wardrobe.set(a,p);pack.setCanvas(p.PACK);pack.setLayer(a.workwear);
+    currentLook=a;wardrobe.set(a,p);if(coatOff)setCoatOff(true);pack.setCanvas(p.PACK);pack.setLayer(a.workwear);
   }
   setAppearance(appearance);
-  return { man, hatMount:wardrobe.hatMount, hat:wardrobe.hat, headwear:wardrobe.headwear, pack, dabs, update, setAppearance,
+  return { man, setCoatOff, hatMount:wardrobe.hatMount, hat:wardrobe.hat, headwear:wardrobe.headwear, pack, dabs, update, setAppearance,
     weather(dt,rain,shelter,heat,water,feetY=0){
       shared.uWearWet.value=workwearWetness(shared.uWearWet.value,dt,rain,shelter,heat);
       const hem=water?.dampHem||0;

@@ -46,6 +46,7 @@ export function workClothes(shared,man,paint,hatPalette,clothPalette) {
   const finishes=['felt','cloth','leather','cloth','cloth','cloth','cloth'];
   const materials=palettes.map((p,i)=>paint(shared,p,{material:finishes[i]}));
   for(const mat of materials)mat.uniforms.uCloth.value=.85;
+  let layerOff=false,cut=0;
   const hats=[[],[],[]],coats=[[],[],[]],neckwear=[],parts=[],up=new THREE.Vector3(0,1,0);
   let suit;man.object.traverse(o=>{if(o.isSkinnedMesh&&o.name.includes('casualsuit'))suit=o;});
   const fit=garmentWeights(suit),fabrics=palettes.map((p,i)=>paint(shared,p,{skinned:true,material:finishes[i]}));
@@ -222,7 +223,8 @@ export function workClothes(shared,man,paint,hatPalette,clothPalette) {
   for(const piece of hats.flat())mount.attach(piece);
   const hatMount={mount,position:mount.position.clone(),rotation:mount.quaternion.clone()};
   const strokes=pinDabs(shared,palettes,parts,{surface:true});
-  return {hatMount,hat:felt,headwear:hats.map(set=>set[0]),mesh:strokes.mesh,update:strokes.update,
+  function showOuter(removed){layerOff=removed;coats.forEach((set,i)=>set.forEach(m=>m.visible=!layerOff&&i===cut));}
+  return {showOuter,hatMount,hat:felt,headwear:hats.map(set=>set[0]),mesh:strokes.mesh,update:strokes.update,
     set(a,p){tint(materials[0],p.HAT);strokes.setPalette(0,p.HAT);
       const waxed=[[.79,.66,.45],[.50,.385,.24],[.25,.205,.16]];
       const vest=p.SHIRT.map((c,i)=>c.map((v,k)=>waxed[i][k]*.70+v*.30));
@@ -232,6 +234,6 @@ export function workClothes(shared,man,paint,hatPalette,clothPalette) {
       strokes.setPalette(4,shirtShade);strokes.setPalette(5,shirtEdge);
       tint(fabrics[1],vest);tint(quilt,vest);strokes.setPalette(1,vest);
       hats.forEach((set,i)=>set.forEach(m=>m.visible=i===a.headwear));
-      coats.forEach((set,i)=>set.forEach(m=>m.visible=i===a.workwear));
+      cut=a.workwear;showOuter(layerOff);
     }};
 }

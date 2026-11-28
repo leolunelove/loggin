@@ -445,7 +445,7 @@ export class Lumberjack {
   }
  }
  useFurniture(kind,house=this.home){
-  if(this.cabin||!this.started||this.sleeping||this.externalSaveChange||this.resetting)return;
+  if(this.cabin||this.coatPeg?.busy||!this.started||this.sleeping||this.externalSaveChange||this.resetting)return;
   if(kind==='bed'&&!canSleep(this.state)){this.toast('Your cot is made · Turn in after 18:00');return;}
   const guest=house!==this.home;
   if(guest&&!restored(this.state.places[this.exploration.sites.indexOf(house)]))return;
@@ -535,10 +535,12 @@ export class Lumberjack {
   const inactive=!this.started||this.paused||this.sleeping||(!this.touch&&!this.input.active&&inp.device!=='pad');
   if(inactive){inp.move={x:0,y:0};inp.look={x:0,y:0};inp.zoom=0;inp.sprint=false;inp.strafe=false;inp.jump=false;this.held=false;this.swing=null;this.lockedTree=null;}
   this.insideShack=!!this.home?.contains?.(this.player.feet,this.state);
+  if(!this.insideShack)this.coatPeg?.drive(dt,inp,false);
   if(this.insideShack||this.indoorPlace>=0){
    this.swing=null;this.lockedTree=null;if(this.delivery)this.cancelDelivery();
    inp.roomWalk=true;inp.walk=true;inp.sprint=false;inp.strafe=false;inp.jump=false;inp.blockJump=true;inp.trailBoost=false;
    inp.look={x:0,y:0};
+   if(this.insideShack&&this.coatPeg?.drive(dt,inp,true)){this.roomStation=null;return;}
    const station=this.insideShack?this.home.station?.(this.player.feet,this.player.yaw,this.state,this.roomStation?.key):null;
    this.roomStation=station;
    if(station&&!inactive&&(inp.interactPressed||(this.held&&!this.indoorActionHeld))){
@@ -828,9 +830,10 @@ export class Lumberjack {
   this.trailContact?.hand(dt,this.figure.man,this.animator,this.chopAnimation.metrics);
   if(balancing)balanceArm(this.player,this.figure.man,this.animator);
   if(wading&&!s&&!this.sight)wadeArm(this.player,this.figure.man,this.animator);
+  this.coatPeg?.pose();
   if(inp?.playing)this.player.water?.bootfall(this.player,this.figure.man,this.animator.phase);
   if(this.started&&seatDt>0&&!this.externalSaveChange)this.wetTrail?.update(dt,this.player,this.figure.man,this.animator,{
-    walking:!!inp?.playing&&!seated&&!furnished&&!this.delivery,onTrail:this.onTrail,rain:this.weather?.rain||0,
+    walking:!!inp?.playing&&!seated&&!furnished&&!this.delivery&&!this.coatPeg?.busy,onTrail:this.onTrail,rain:this.weather?.rain||0,
   });
   if(crossing)vaultPalm(crossing,this.figure.man,this.animator);
   this.cabinQuilt?.update(this.cabin,this.figure.man.bones);
@@ -917,7 +920,7 @@ export class Lumberjack {
  }
  updateDaylight(dt){
   if(this.sleeping){if(!document.hidden&&!this.externalSaveChange)this.sleepAge+=dt;$('sleep-fade').style.opacity=sleepFade(this.sleepAge);
-   if(this.sleepAge>=.7&&!this.sleepApplied){this.sleepApplied=true;sleepUntilMorning(this.state);this.player.endurance?.replenish();this.player.water?.dryClothes();this.wetTrail?.reset();this.rainWet=this.figure?.weather?.(3600,0,1,0,this.player.water,this.player.feet?.y);this.save();$('sleep-message').textContent=`Morning · Day ${this.state.day}`;}
+   if(this.sleepAge>=.7&&!this.sleepApplied){this.sleepApplied=true;sleepUntilMorning(this.state);this.player.endurance?.replenish();this.player.water?.dryClothes();this.wetTrail?.reset();this.coatPeg?.overnight();this.rainWet=this.figure?.weather?.(3600,0,1,0,this.player.water,this.player.feet?.y);this.save();$('sleep-message').textContent=`Morning · Day ${this.state.day}`;}
    if(this.sleepAge>=2){this.sleeping=false;this.paused=false;this.cabin.waking=true;this.cabin.stage='rise';this.input.lockable=!this.touch;this.input.clear();$('sleep-fade').hidden=true;$('sleep-message').textContent='Resting at camp…';this.syncCapture();this.toast('A fresh morning in the woods.');}
   }else if(this.started&&!this.paused&&!document.hidden&&this.cabin?.kind!=='bed'){advanceClock(this.state,dt);this.clockSave=(this.clockSave||0)+dt;if(this.clockSave>=30){this.clockSave=0;this.save();}}
   const light=daylightAt(this.state.hour),u=this.shared;
@@ -994,6 +997,7 @@ export class Lumberjack {
     this.audio.brushSound('ground',this.player.feet,.25+.5*event.impact);
     if(!this.insideShack&&this.indoorPlace<0)this.leafKick?.scatter(this.player.feet.x,this.player.feet.y+.05,this.player.feet.z,this.player.vel,Math.round(4+event.impact*6));
   }
+  this.coatPeg?.update(active?dt:0);
   this.waterWake?.update(active?dt:0);
   this.updateTimber();
   updateTimberDrops(this,dt,this.started&&!this.paused&&!this.sleeping&&!this.externalSaveChange&&!document.hidden&&!this.insideShack&&this.indoorPlace<0&&!this.delivery&&!this.seat);
@@ -1063,7 +1067,7 @@ export class Lumberjack {
     aimStatus.textContent=degrees+'°  ·  '+controls+' to turn';
   }else aimStatus.textContent=this.lockedTree?'Tree locked · Q to release':'';
   if(this.seat&&this.started&&!this.paused){$('home-marker').hidden=true;$('target').hidden=true;$('action').hidden=false;$('chop').disabled=!this.seated;$('chop-key').textContent='E / LMB';$('action-text').textContent=this.seated?'Stand up':'Standing up…';$('context').textContent='Take your time · Mouse to look · WASD to stand';return;}
-  if(this.cabin){$('target').hidden=true;$('action').hidden=true;return;}
+  if(this.cabin||this.coatPeg?.busy){$('target').hidden=true;$('action').hidden=true;return;}
   const local=this.field?.fieldAction(this.player.feet,this.state);
   if(!this.sight&&local&&this.started&&!this.paused){$('target').hidden=true;$('action').hidden=false;$('chop').disabled=local.type==='rack'&&!this.state.carried;$('chop-key').textContent='E';$('action-text').textContent=local.title;$('context').textContent=local.note;return;}
   if(this.cart?.towing&&this.started&&!this.paused){$('target').hidden=true;$('action').hidden=true;return;}
