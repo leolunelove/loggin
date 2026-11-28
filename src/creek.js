@@ -1,3 +1,5 @@
+import {haulerRoutineLabel} from './hauler-routine.js';
+
 // A single, forgiving crossing grows through three permanent stages.
 export const CREEK_NAME='Birch crossing';
 export const creekComplete=s=>s.woodland?.creek?.stage===3;
@@ -35,7 +37,7 @@ export function crossingPage(s,candidate,atLanding=false){
     if(c.stage>0&&s.planks<4)body+='<p>Saw 8 ordinary logs into 2 planks at the camp sawmill. Every delivery stays built.</p>';
   }else if(!cart.built)body+=button('cart','Bring a handcart · 8 planks',s.planks>=8);
   else if(!cart.hired)body+=button('hire','Invite the hauler · 16 logs',s.wood-s.hardwood>=16);
-  else body+=button('round','Send the hauler over',!cart.running)+'<p>'+(cart.running?'The hauler is on the trail. You can keep exploring.':'A return trip takes about a minute. Follow along or wait at the landing.')+'</p>';
+  else body+=button('round','Send the hauler over',!cart.running)+'<p>'+(haulerRoutineLabel(s)||(cart.running?'The hauler is on the trail. You can keep exploring.':'A return trip takes about a minute. Follow along or wait at the landing.'))+'</p>';
   body+='</section>';
   if(c.stage===3&&s.carried&&atLanding)body+='<section class="journal-row"><h3>Timber landing</h3><p>'+s.carried+' logs in your bag. Shared stock is credited as soon as you stack them.</p>'+button('unload','Stack your bag')+'</section>';
   return body;

@@ -1,5 +1,6 @@
 import {PLACES,restored} from './exploration.js';
 import {PROJECT,FINDS,available,projectReady,cartCapacity,connected,packedLunch} from './woodland.js';
+import {haulerRoutineLabel} from './hauler-routine.js';
 import {CREEK_NAME} from './creek.js';
 import {canSleep} from './daylight.js';
 
@@ -40,6 +41,7 @@ export function haulStatus(s){
   const c=s.woodland.cart;
   if(!c.built)return 'No handcart built';
   const destination=c.route===3?CREEK_NAME:PLACES[c.route].name;
+  const routine=haulerRoutineLabel(s);if(routine)return routine;
   if(c.running)return c.returning?'Hauler returning from '+destination:'Hauler bound for '+destination;
   return 'Handcart parked'+(c.hired?' · Hauler available':'');
 }

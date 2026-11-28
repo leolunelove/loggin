@@ -63,7 +63,7 @@ export function createCreekCrossing(game,craft){
   candidate=spanningTrunk(fallback,game);
   if(!candidate)throw new Error('The guided creek trunk must reach both banks');
   const route={length:1,points:[],sample:()=>({x:origin.x,z:origin.z,y:origin.y,yaw:0}),nearest:()=>({distance:Infinity,progress:0})};
-  let routeGroup=null,approaches=[],colliders=[],stageGroups=[],marker=null,rack=null,rackStack=[],lampGlass=null,lampPoint=V();
+  let routeGroup=null,approaches=[],colliders=[],stageGroups=[],marker=null,rack=null,rackStack=[],lampGlass=null,lampPoint=V(),lunchSeat=null;
   let buildingAge=10;
   function freeze(p){
     p.creekAnchor=true;p.guides&&(p.guides.visible=false);
@@ -163,7 +163,10 @@ export function createCreekCrossing(game,craft){
     for(let i=0;i<5;i++){const r=new THREE.Mesh(new THREE.TorusGeometry(.17+i*.03,.022,5,20),mats.chalk);r.rotation.x=Math.PI/2;coil.add(r);}
     const stool=point(1,1.7);stool.y=heightAt(stool.x,stool.z);
     pole(landing,'bark',stool.toArray(),stool.clone().add(V(0,.42,0)).toArray(),.22);
-    const cup=stool.clone().add(V(.06,.45,0));pole(landing,'blue',cup.toArray(),cup.clone().add(V(0,.10,0)).toArray(),.06);
+    lunchSeat={position:stool.clone().add(V(0,-.07,0)),yaw:Math.atan2((a.x+b.x)/2-stool.x,(a.z+b.z)/2-stool.z)};
+    const table=stool.clone().addScaledVector(plan.side,.72);
+    box(landing,'bark',table.x,table.y+.22,table.z,.54,.44,.42);
+    lunchSeat.table=table.clone().add(V(0,.45,0));
     const lamp=point(1,-1.42);lamp.y=heightAt(lamp.x,lamp.z);
     pole(landing,'bark',lamp.toArray(),lamp.clone().add(V(0,2.05,0)).toArray(),.065);
     for(const y of [1.51,1.89])box(landing,'iron',lamp.x,lamp.y+y,lamp.z,.29,.045,.29);
@@ -272,6 +275,6 @@ export function createCreekCrossing(game,craft){
   return {group:root,route,inspect,action,nearby,update,sync,pose,
     surface(x,z){if(!creekComplete(game.state))return null;const n=route.nearest({x,z});return n.distance<1.18?route.sample(n.progress).y:null;},
     onTrail:p=>creekComplete(game.state)&&route.nearest(p).distance<1.12,
-    get plan(){return plan;},get busy(){return !!work;},get rack(){return rack;},fallback,
+    get lunchSeat(){return lunchSeat;},get plan(){return plan;},get busy(){return !!work;},get rack(){return rack;},fallback,
     bearing:()=>({id:'creek',label:CREEK_NAME,position:plan.a,delivery:false})};
 }

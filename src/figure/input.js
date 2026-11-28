@@ -121,6 +121,7 @@ export class Input {
       chopPressed:this.pressed.has('KeyE')||this.pressed.has('Interact'),
       swingPressed:this.pressed.has('Interact'),
       fieldPressed:this.pressed.has('KeyR'),
+      autoPressed:this.pressed.has('KeyO'),
       aimHeld: this.active && this.mouse.right,
       cutAngle:this.cutAngle,clickAngle:this.clickAngle,
       aimPressed: this.pressed.has('KeyQ'),

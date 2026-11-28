@@ -49,3 +49,14 @@ assert.ok(fine.cutAngle<s.cutAngle&&s.cutAngle-fine.cutAngle<.01,'trackpad delta
 world.dispatchEvent(event('mouseup',{button:2}));el.dispatchEvent(event('wheel',{deltaY:100,deltaMode:0}));
 assert.equal(input.read(1/60).zoom,1);
 input.release();
+
+input.release();input.capture();
+world.dispatchEvent(event('keydown',{code:'KeyO'}));
+assert.equal(input.read(1/60).autoPressed,true);
+assert.equal(input.read(1/60).autoPressed,false);
+world.dispatchEvent(event('keydown',{code:'KeyO',repeat:true}));
+assert.equal(input.read(1/60).autoPressed,false);
+world.dispatchEvent(event('keyup',{code:'KeyO'}));
+world.dispatchEvent(event('keydown',{code:'KeyO'}));
+assert.equal(input.read(1/60).autoPressed,true);
+input.release();

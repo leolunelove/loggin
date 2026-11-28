@@ -34,6 +34,8 @@ Level 2 starts at 92 XP, level 10 at 1,382, level 50 at 42,041 and level 99 at 8
 
 Even the Forester’s axe takes three cuts to fell a birch and at least six heavy cuts for an old oak. The opening hand axe takes five landed cuts on birch. Empty swings and knocks on stumps leave your XP where it is.
 
+Press **O** to toggle automatic woodcutting. He walks to a nearby usable tree, fells it, works reachable branches and trunk sections, then gathers the short logs into his bag. He uses his equipped axe and earns normal woodcutting XP. Movement, aiming or using an interaction returns control to you. Press O again to stop. A full bag pauses the work for unloading. Reserved trees and hardwood tool requirements still apply.
+
 ## Moving through the woods
 
 Hold **Alt** while moving to walk, or toggle walking with **Caps Lock**. Walk into a settled trunk to step across one boot at a time. At a run or sprint, he plants his left palm on the bark, swings his knees through and lands with the axe in his right hand. A light push on the stick walks and a full push runs.
@@ -75,7 +77,15 @@ Use the rope on site, lay the near half for 4 planks, then finish the deck for a
 
 The landing connects directly to shared camp stock. Stack a bag there and every home can spend those logs immediately. Build a handcart there for 8 planks or use the one you already own. Invite the hauler for 16 ordinary logs. His first trip uses the crossing. He slows and gives way when you meet on the deck. **R** beside the cart opens its normal controls, so you can also take the handles and pull it across yourself.
 
-Press E at the crossing to stack your bag or send an available hauler on a round. The hauler collects the actual timber left on the rack and brings it home. Collected loads retain the existing shared balance.
+Press E at the eastern landing to stack your bag or send an available hauler on a round. The hauler collects the actual timber left on the rack and brings it home. Collected loads retain the existing shared balance.
+
+## A hauler who lives at camp
+
+The hired hauler stops for lunch around noon. He parks at the eastern landing, releases the handles, walks around the wheels and sits beside the food tin. He opens it, eats bread, takes a drink and puts his things back. If the crossing is still being built, he eats at camp.
+
+From 18:30 he brings the cart home and sits on his own timber seat beside your campfire. His hands warm toward the flames when the fire is lit, and he occasionally looks toward you. You can use the bench beside him. At 06:30 he stands, walks back to the handles and resumes his rounds. A manually parked cart stays parked after his break.
+
+Pausing freezes his routine. Saves remember his activity and position, so he keeps his seat after a reload. If you sleep until morning, he gets up and walks back to work. You can take the cart yourself while he rests.
 
 ## Life along the trails
 
@@ -112,6 +122,7 @@ New camps roll a random seed for terrain, tree layout and a winding, shallow riv
 | Hold right mouse / left trigger | Aim over the shoulder |
 | Wheel or Z / C while aiming | Rotate the cutting angle. On a gamepad, use D-pad left / right while holding the left trigger. |
 | Alt + wheel while aiming | Adjust the close-view distance |
+| O | Toggle automatic woodcutting. Move or press O again to stop. |
 | Q / right stick click | Lock or release a tree |
 | R | Manage the nearby handcart, or reserve/release an eligible tree near a home |
 | Shift + left mouse | Heavier stroke, effective on hardwood and fallen logs |

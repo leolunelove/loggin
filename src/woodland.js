@@ -1,6 +1,7 @@
 import {cappedPower} from './woodcutting.js';
 import { restored } from './exploration.js';
 import {readCreek,creekComplete} from './creek.js';
+import {readHauler} from './hauler-routine.js';
 
 // Freight is a record of loads already credited to the common woodpile.
 const integer = (n, max) => Math.max(0, Math.min(max, Math.floor(Number(n) || 0)));
@@ -29,6 +30,7 @@ export function readWoodland(value = {}) {
     lastMeal: integer(w.lastMeal, 1e6), fedUntil: clamp(w.fedUntil, 24e6),
     axle: w.axle === true, edge: w.edge === true,
     creek:readCreek(w.creek),
+    hauler:readHauler(w.hauler),
     projects: Object.fromEntries(Object.entries(PROJECT).map(([k,p]) => [k,integer(w.projects?.[k],p.stages)])),
     finds: Object.keys(FINDS).filter(k => Array.isArray(w.finds) && w.finds.includes(k)),
     reserved: tags(w.reserved, 99999), sections: Array.from({length: 5}, (_,i) => integer(w.sections?.[i],3)),

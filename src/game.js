@@ -5,6 +5,7 @@ import {awardWork,awardBranch,logCut,skillProgress,ensureOrder} from './woodcutt
 import {skillsPage} from './woodcutting-ui.js';
 import {facesWork,looseAim,openAim,waterContact,nudgeSection,shoulderSight} from './world/axe-contact.js';
 import {Endurance} from './effort.js';
+import {AutoChop} from './figure/auto-chop.js';
 import {PATCH_FILES} from './exploration.js';
 import {plantTrunk} from './world/woodland-physics.js';
 import {campObjective,chooseBearing} from './camp-guidance.js';
@@ -85,6 +86,7 @@ export class Lumberjack {
   this.looseTimber=new Set();ensureOrder(this.state);this.player.endurance=new Endurance(this.state.stamina);
   this.makeAxe();
   this.playTime=0;this.trailContact=new TrailContact();
+  this.autoWood=new AutoChop(this);
   this.cabinQuilt=createCabinQuilt(shared);scene.add(this.cabinQuilt.mesh);
   this.chopAnimation=new ChopAnimation(figure.man,animator,this.axe);
   this.heldAxe=new HeldAxe(physics,RAPIER,player.collider,heightAt);player.heldAxe=this.heldAxe;
@@ -511,6 +513,7 @@ export class Lumberjack {
   inp.resting=!!this.seated;inp.packLoad=this.state?Math.min(1,this.state.carried/bagCapacity(this.state)):0;
   inp.blockJump=!inp.playing||!!this.seat||!!this.cart?.towing||!!this.delivery||!!this.swing;
   this.follow.shoulder=false;this.sight=null;
+  this.autoWood?.update(dt,inp);
   const aimedClick=Number.isFinite(inp.clickAngle);
   const toolOnly=inp.aimHeld||aimedClick||inp.sprint&&(inp.swingPressed||this.held||this.input.mouse?.left);
   if(this.player?.crossing?.phase>=TIMBER_COMMIT_PHASE){
@@ -597,7 +600,7 @@ export class Lumberjack {
   const padHeld=pad&&this.started&&!this.paused&&(pad.buttons[7]?.value>.3||pad.buttons[2]?.pressed);
   if(this.drawStroke&&(inactive||this.time>this.drawStroke.until))this.drawStroke=null;
   const sight=this.drawStroke?.sight||this.queuedStroke?.sight||clickSight||this.sight;
-  const near=sight?{tree:sight.tree,distance:sight.distance??Infinity}:this.nearest();this.target=near.tree;this.distance=near.distance;
+  const near=inp.autoTree?{tree:inp.autoTree,distance:Math.hypot(inp.autoTree.x-this.player.feet.x,inp.autoTree.z-this.player.feet.z)-inp.autoTree.r}:sight?{tree:sight.tree,distance:sight.distance??Infinity}:this.nearest();this.target=near.tree;this.distance=near.distance;
   const moving=Math.hypot(inp.move.x,inp.move.y)>.1;
   if(this.delivery){
     if(inactive||moving||!atWoodRack(this.home,this.player.feet))this.cancelDelivery();
@@ -609,11 +612,11 @@ export class Lumberjack {
     }
   }
   // A committed stroke follows through while the feet remain free. Reach is checked at impact.
-  const held=this.held||padHeld||this.input.keys.has('KeyE')||(this.input.active&&this.input.mouse.left)||!!this.drawStroke;
+  const held=inp.autoChop||this.held||padHeld||this.input.keys.has('KeyE')||(this.input.active&&this.input.mouse.left)||!!this.drawStroke;
   const freeSwing=!!(inp.swingPressed||this.held||padHeld||(this.input.active&&this.input.mouse.left)||this.drawStroke?.primary);
-  const loose=sight?sight.timber:freeSwing&&!this.swing&&!this.lockedTree?looseAim(this.looseTimber||[],this.player.feet,this.follow.yaw,this.follow.pitch||0):null;
+  const loose=inp.autoWork||(sight?sight.timber:freeSwing&&!this.swing&&!this.lockedTree?looseAim(this.looseTimber||[],this.player.feet,this.follow.yaw,this.follow.pitch||0):null);
   const aimed=this.target&&(sight||this.lockedTree||facesWork(this.target,this.player.feet,this.follow.yaw,this.follow.pitch));
-  const looseFirst=loose&&((this.follow.pitch||0)>.30||!aimed||Math.hypot(loose.x-this.player.feet.x,loose.z-this.player.feet.z)<near.distance);
+  const looseFirst=inp.autoWork||loose&&((this.follow.pitch||0)>.30||!aimed||Math.hypot(loose.x-this.player.feet.x,loose.z-this.player.feet.z)<near.distance);
   const inReach=this.target&&(sight?sight.reachable:near.distance<=(this.target.windthrow?.94:CHOP_REACH));
   const primary=freeSwing||this.queuedStroke?.primary;
   const aimAtTree=inReach&&(!primary||aimed);
@@ -638,7 +641,7 @@ export class Lumberjack {
   }
   if(freeSwing&&!inactive&&!inp.jump&&!this.swing){
     const feet=this.player.feet,pitch=this.follow.pitch||0;
-    const mark=sight&&(sight.reachable?sight.point:sight.freePoint);
+    const mark=inp.autoWork?.point||(sight&&(sight.reachable?sight.point:sight.freePoint));
     const yaw=mark?Math.atan2(mark.x-feet.x,mark.z-feet.z):this.follow.yaw;
     const t=loose||openAim(feet,yaw,pitch);
     const aligning=this.player.grounded&&!looseFirst&&aimAtTree;
@@ -1061,6 +1064,7 @@ export class Lumberjack {
   }
   const effort=Math.round(this.player.endurance?.value??100);
   if(this.hudEffort!==effort){this.hudEffort=effort;$('stamina').value=effort;$('stamina').textContent=effort+'%';$('stamina-tag').dataset.low=String(effort<24);}
+  if(this.autoWood?.active){$('project-status').textContent=this.autoWood.label||'Automatic woodcutting · O to stop';$('project-status').title='Move, use your axe or press O to take control.';}
   if(this.home)this.updateBearing();
   const fieldLabel=this.fieldKeyLabel();$('field-action').hidden=!this.started||this.paused||!fieldLabel||this.insideShack||!!this.seat;$('field-label').textContent=fieldLabel||'';
   const reticle=$('aim-crosshair');

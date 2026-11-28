@@ -70,8 +70,11 @@ test('a parked cart credits only the load that fits and a separate animated work
  Object.assign(state.places[0],{found:true,wood:24,planks:8,trail:40});
  const c=state.woodland.cart;Object.assign(c,{built:true,hired:true,load:170,route:0,progress:1});
  const route=buildTrail({x:0,z:80},{x:-29,z:55},{d:6},()=>0,new THREE.MeshBasicMaterial(),{});
+ const R=(await import('../src/figure/rapier/rapier.mjs')).default;await R.init();
+ const physics=new R.World({x:0,y:-9.8,z:0});physics.createCollider(R.ColliderDesc.cuboid(120,.1,120).setTranslation(0,-.1,0));
  const game={state,figure:{man},heightAt:()=>0,scene:new THREE.Scene(),camera:new THREE.PerspectiveCamera(),shared:{},
-   player:{feet:new THREE.Vector3(),yaw:0},exploration:{routes:[route]}};
+   RAPIER:R,physics,home:{fire:{position:new THREE.Vector3(0,0,83)}},audio:{cartRoll(){}},
+   player:{feet:new THREE.Vector3(),yaw:0},exploration:{routes:[route],clearAt(){}}};
  const cart=createHandcart(game,woodcraft({}));cart.update(0);
  assert.equal(cart.stow(),0);game.player.feet.copy(cart.axle.position);game.camera.position.copy(game.player.feet);
  assert.equal(cart.stow(),22);assert.equal(cart.stow(),0);assert.equal(state.wood,222);assert.equal(state.carried,17);
@@ -80,7 +83,7 @@ test('a parked cart credits only the load that fits and a separate animated work
  cart.update(1);cart.update(.1);assert.equal(c.load,192);assert.equal(state.wood,222);
  const hauler=game.scene.getObjectByName('Trail hauler');assert.ok(hauler?.visible);assert.notEqual(hauler,man.object);
  let crewBone,crewSkin;hauler.traverse(o=>{if(o.name==='hand_r')crewBone=o;if(o.isSkinnedMesh&&/generic/.test(o.name))crewSkin=o;});
- assert.notEqual(crewBone,man.bones.hand_r);assert.ok(crewSkin.material.uniforms.uCloth.value);
+ assert.notEqual(crewBone,man.bones.hand_r);assert.ok(crewSkin.material.uniforms.uCloth.value);physics.free();
 });
 
 test('character turning follows the shortest arc and eases into its final heading',()=>{
